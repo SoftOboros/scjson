@@ -152,9 +152,9 @@ def test_inline_invoke_observes_its_own_configuration():
 
 @pytest.mark.parametrize("descriptor,event,expected", [
     ("foo.*", "foo", "yes"), ("foo.*", "foo.bar", "yes"), ("foo.*", "foobar", "no"),
-    ("foo", "foo", "yes"), ("foo", "foo.bar", "no"), ("other foo.*", "foo", "yes"),
+    ("foo", "foo", "yes"), ("foo", "foo.bar", "yes"), ("other foo.*", "foo", "yes"),
 ])
-def test_event_matching_preserves_exact_and_wildcard_descriptors(descriptor, event, expected):
+def test_whole_token_match_takes_priority_over_fallback(descriptor, event, expected):
     xml = chart(f'<state id="a"><transition event="{descriptor}" target="yes"/>'
                 '<transition event="*" target="no"/></state><final id="yes"/><final id="no"/>')
     ctx = DocumentContext.from_xml_string(xml)

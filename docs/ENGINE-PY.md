@@ -296,6 +296,20 @@ Coverage is a simple aggregate of unique:
 
 ## Troubleshooting
 
+The timer-oracle candidate prioritizes internal raises over ready external
+sends, and cancel removes all matching undelivered sends. A bare transition
+event matches dot-delimited descendants. An invalid early-bound root Python
+initializer queues an execution error before chart entry. The register records
+the original failures and the exact qualification wheel.
+[Oracle corrections in ERRATA-019–021](concepts/ERRATA.md#errata-019--internal-event-priority-and-cancellation-of-pending-sends)
+
+SCION 5.0.4 and Python agreed on the bare and trailing-wildcard spellings
+in the descriptor probe. For the trailing-period spelling, Python follows
+the W3C equivalence rule. SCION 5.0.4 stayed in the waiting state on that
+probe. Handler-generated execution errors also retain their explicit queue
+placement and legacy alias. The authored-raise FIFO checks cover ordinary
+raises and local sends. [W3C event descriptors](https://www.w3.org/TR/scxml/#EventDescriptors)
+
 - If `engine-trace` is unavailable, `exec_compare` falls back to an inline Python runner.
 - For SCXML inputs that schedule delayed sends during init, use `--advance-time` (or rely on generator auto‑detection) so those timers are flushed before the first external event.
 - If Node is unavailable, you can still run `exec_sweep` by using the Python engine as the reference: `--reference "$(python -c 'import sys;print(sys.executable)') -m scjson.cli engine-trace"`.

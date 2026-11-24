@@ -10,6 +10,7 @@ Licensed under the BSD 1-Clause License.
 Runtime execution context with onentry/onexit and history support.
 """
 
+import ast
 import json
 import math
 import re
@@ -33,7 +34,7 @@ from .pydantic import (
     ScxmlFinalType,
     State,
 )
-from .events import Event, EventQueue, StateCompletion
+from .events import Event, EventQueue, InternalEvent, SessionCompletion, StateCompletion
 from .state_tree import anonymous_state_ids, structural_children
 from .inline_data import inline_data_value
 from .safe_eval import SafeExpressionEvaluator, SafeEvaluationError
@@ -178,15 +179,14 @@ class DocumentContext(BaseModel):
             return result is not None
 
         # Autoforward external events to active invocations before processing
-        if evt is not None:
+        if evt is not None and not isinstance(evt, InternalEvent):
             self._autoforward_event(evt)
 
         # Process any immediate done.invoke events that were produced by
         # forwarding the external event, so that transitions on done.invoke
         # can fire within the same microstep (after finalize).
         try:
-            while getattr(self.events, "_q", None):
-                head = self.events._q[0]
+            while (head := self.events.peek()) is not None:
                 if not getattr(head, "name", "").startswith("done.invoke"):
                     break
                 head_evt = self.events.pop()
@@ -229,14 +229,13 @@ class DocumentContext(BaseModel):
                 return trans.event is None
             if evt.name is None:
                 return False
-            descriptor = trans.event or ""
-            for token in descriptor.split() or [descriptor]:
-                if token == "*" or token == evt.name:
+            for token in (trans.event or "").split():
+                if token == "*":
                     return True
-                if token.endswith(".*"):
-                    prefix = token[:-2]
-                    if evt.name == prefix or evt.name.startswith(prefix + "."):
-                        return True
+                # SCXML 3.12.1 treats "go", "go.", and "go.*" as the same token prefix.
+                prefix = token[:-2] if token.endswith(".*") else token.removesuffix(".")
+                if prefix and (evt.name == prefix or evt.name.startswith(prefix + ".")):
+                    return True
             return False
 
         enabled = {}
@@ -827,7 +826,7 @@ class DocumentContext(BaseModel):
         elif kind == "log":
             self._do_log(payload, act)
         elif kind == "raise":
-            self.enqueue(payload.event)
+            self.events.push(InternalEvent(name=payload.event))
         elif kind == "if":
             self._do_if(payload, act)
         elif kind == "foreach":
@@ -982,7 +981,8 @@ class DocumentContext(BaseModel):
             self._set_variable(send.idlocation, send_id, act)
 
         payload = self._build_send_payload(send, env, act)
-        event_obj = Event(
+        event_type = InternalEvent if target in ("#_internal", "_internal") else Event
+        event_obj = event_type(
             name=str(event_name), data=payload, send_id=send_id,
             origin=target if self_target else None,
             origintype=SCXML_PROCESSOR if self_target else None,
@@ -1001,8 +1001,9 @@ class DocumentContext(BaseModel):
             logger.warning("<cancel> missing send identifier; action skipped")
             return
 
-        removed = self.events.cancel(str(send_id)) or self._cancel_delayed_event(str(send_id))
-        if not removed:
+        queued = self.events.cancel(str(send_id))
+        delayed = self._cancel_delayed_event(str(send_id))
+        if not (queued or delayed):
             logger.warning("<cancel> could not find pending send with id '%s'", send_id)
 
     def _do_script(self, script: Any, act: ActivationRecord) -> None:
@@ -1246,15 +1247,9 @@ class DocumentContext(BaseModel):
         self.delayed_events.sort(key=lambda item: item[0])
 
     def _cancel_delayed_event(self, send_id: str) -> bool:
-        removed = False
-        remaining: List[tuple[float, Event]] = []
-        for due, evt in self.delayed_events:
-            if not removed and evt.send_id == send_id:
-                removed = True
-                continue
-            remaining.append((due, evt))
-        self.delayed_events = remaining
-        return removed
+        before = len(self.delayed_events)
+        self.delayed_events = [(due, evt) for due, evt in self.delayed_events if evt.send_id != send_id]
+        return len(self.delayed_events) != before
 
     def _release_delayed_events(self) -> None:
         if not self.delayed_events:
@@ -1375,7 +1370,7 @@ class DocumentContext(BaseModel):
                 except Exception:
                     pass
             except Exception:
-                self.events.push(Event(name="error.communication"))
+                self.events.push(InternalEvent(name="error.communication"))
             if self.ordering_mode == "scion":
                 # The synchronous startup/input snapshot precedes delivery from
                 # an invoked session. Leave its real completion in the queue.
@@ -1383,8 +1378,7 @@ class DocumentContext(BaseModel):
             # Process any immediately available done.invoke events so that
             # generic/specific done transitions can fire during initialization.
             try:
-                while getattr(self.events, "_q", None):
-                    head = self.events._q[0]
+                while (head := self.events.peek()) is not None:
                     if not getattr(head, "name", "").startswith("done.invoke"):
                         break
                     head_evt = self.events.pop()
@@ -1400,8 +1394,7 @@ class DocumentContext(BaseModel):
                         # next generic event now and restore the id-specific
                         # to the front.
                         name = getattr(head_evt, "name", "")
-                        if name.startswith("done.invoke.") and getattr(self.events, "_q", None):
-                            nxt = self.events._q[0]
+                        if name.startswith("done.invoke.") and (nxt := self.events.peek()) is not None:
                             if getattr(nxt, "name", "") == "done.invoke":
                                 # Check if generic would fire
                                 gen_evt = Event(name="done.invoke", data=head_evt.data, send_id=getattr(head_evt, "send_id", None))
@@ -1420,8 +1413,7 @@ class DocumentContext(BaseModel):
                         # id-specific transition exists, consume the
                         # id-specific next and restore the generic to the
                         # front.
-                        if name == "done.invoke" and getattr(self.events, "_q", None):
-                            nxt = self.events._q[0]
+                        if name == "done.invoke" and (nxt := self.events.peek()) is not None:
                             if isinstance(getattr(nxt, "name", None), str) and nxt.name.startswith("done.invoke."):
                                 sel_id = self._select_transitions(nxt)
                                 if sel_id:
@@ -1631,7 +1623,7 @@ class DocumentContext(BaseModel):
         None
             The event is enqueued for later processing.
         """
-        evt = Event(name=name)
+        evt = InternalEvent(name=name)
         if front and hasattr(self.events, "push_front"):
             self.events.push_front(evt)
         else:
@@ -1786,8 +1778,10 @@ class DocumentContext(BaseModel):
         env = self._scope_env(parent)
         payload = self._build_donedata_payload(final_act.node, env, parent)
 
-        # Emit done.state for the immediate parent compound state
-        self.events.push(StateCompletion(name=f"done.state.{parent.id}", data=payload))
+        # A top-level final completes this session. Its invoker must see any
+        # previously emitted child output before this completion notification.
+        completion = SessionCompletion if parent is self.root_activation else StateCompletion
+        self.events.push(completion(name=f"done.state.{parent.id}", data=payload))
 
         parent.status = ActivationStatus.FINAL
         cur = parent.parent
@@ -2137,6 +2131,19 @@ class DocumentContext(BaseModel):
         ctx._ecmascript_mode = getattr(doc, "datamodel_attribute", "python") == "ecmascript"
         ctx.json_order = cls._build_order_map(raw_data, path_map, source_xml)
         ctx.data_model = root_state.local_data
+        # Early root declarations exist before initial entry, including a
+        # location whose authored Python expression failed to parse.
+        if doc.datamodel_attribute == "python" and getattr(doc.binding, "value", doc.binding) != "late":
+            for block in doc.datamodel:
+                for declaration in block.data:
+                    if declaration.expr is None:
+                        continue
+                    try:
+                        ast.parse(declaration.expr.strip(), mode="eval")
+                    except (SyntaxError, ValueError):
+                        root_state.local_data[declaration.id] = None
+                        ctx.data_model[declaration.id] = None
+                        ctx.events.push(InternalEvent(name="error.execution"))
         ctx._index_activations(root_state)
         if ctx.activations[root_state.id] is not root_state:
             # "__scxml_root__" is a legal authored state ID. Move the
