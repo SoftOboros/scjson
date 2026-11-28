@@ -277,7 +277,7 @@ fields apply. These are behavioral corrections to the Python reference.
   inline ECMAScript script. Keep string literals unchanged.
 - [x] Allow a numeric list assignment at the first free index. Verify
   the empty list, first write, and replacement through both file loaders.
-- [ ] Record the original SoS chart and generated target readback from
+- [x] Record the original SoS chart and generated target readback from
   Docker VM.
 
 [ERRATA-022](concepts/ERRATA.md#errata-022--indented-entry-scripts-fail-to-write-the-first-free-array-index)

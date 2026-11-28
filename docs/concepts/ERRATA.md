@@ -56,7 +56,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-019 | 🟢 | Internal raises compete with ready external sends and repeated send IDs survive cancellation | 2026-11-24 | Python execution / timers |
 | ERRATA-020 | 🟢 | Invalid early Python initialization loses the execution error | 2026-11-24 | Python execution / data |
 | ERRATA-021 | 🟢 | Bare event descriptors miss dot-delimited descendants | 2026-11-24 | Python execution / transition selection |
-| ERRATA-022 | 🟡 | Indented ECMAScript entry scripts fail before an array can grow at its first free index | 2026-11-28 | Python execution / ECMAScript |
+| ERRATA-022 | 🟢 | Indented ECMAScript entry scripts fail before an array can grow at its first free index | 2026-11-28 | Python execution / ECMAScript |
 
 ---
 
@@ -1183,8 +1183,13 @@ indent removed, Python list assignment at index zero on `[]` fails.
 The shared ECMAScript normalizer removes the CDATA margin with strings
 masked. The execution adapter appends at the first free numeric index
 and keeps in-range updates in the same array. Sparse array creation
-remains outside this correction. Both file loaders must preserve the
-authored entry effects and report no execution errors on the original.
+remains outside this correction. On Docker VM, both file loaders used
+source `397de48` and preserved `[1]` at startup, `[2]` after the first
+`next`, and `[2]` after the repeated event, with no execution errors.
+All 13 paired iState runtimes matched the original and the empty-array
+control through both loaders. The private wheel SHA-256 is
+`7c2f23694a9751fc5fbe882586a87b383233d2155b81f61386dcab44fd39b54b`.
+[Regression cases](../../py/tests/test_ecmascript_indexed_entry.py)
 
 ## How to add an entry
 
