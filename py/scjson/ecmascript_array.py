@@ -56,6 +56,17 @@ class _ArrayOperations:
                 result.append(value)
         return result
 
+    @staticmethod
+    def assign_item(value, receiver, key):
+        """Assign an indexed member, extending a list at its first free index."""
+        if isinstance(receiver, list):
+            if type(key) is float and key >= 0 and key.is_integer():
+                key = int(key)
+            if type(key) is int and key == len(receiver):
+                receiver.append(value)
+                return
+        receiver[key] = value
+
 
 def prepare_array_calls(source, env, mode="eval"):
     """Bind ECMAScript collection operations without changing names or data in the chart.
@@ -65,7 +76,7 @@ def prepare_array_calls(source, env, mode="eval"):
     :param mode: Python parsing mode, either eval or exec.
     :returns: Source and scope for the existing evaluator.
     """
-    if "concat" not in source and not re.search(r"\bin\b", source):
+    if "concat" not in source and not re.search(r"\bin\b", source) and not (mode == "exec" and "[" in source):
         return source, env
     try:
         tree = ast.parse(source, mode=mode)
@@ -78,6 +89,18 @@ def prepare_array_calls(source, env, mode="eval"):
         binding += "_"
     class BindCollections(ast.NodeTransformer):
         changed = False
+
+        def visit_Assign(self, node):
+            self.generic_visit(node)
+            if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Subscript):
+                return node
+            target = node.targets[0]
+            if isinstance(target.slice, (ast.Slice, ast.Tuple)):
+                return node
+            method = ast.Attribute(value=ast.Name(id=binding, ctx=ast.Load()), attr="assign_item", ctx=ast.Load())
+            self.changed = True
+            return ast.copy_location(ast.Expr(ast.Call(func=method, args=[node.value, target.value, target.slice],
+                                                        keywords=[])), node)
 
         def visit_Call(self, node):
             self.generic_visit(node)
