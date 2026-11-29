@@ -60,6 +60,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-023 | 🟢 | Initialized ECMAScript var statement reaches Python unchanged | 2026-11-29 | Python execution / ECMAScript |
 | ERRATA-024 | 🟢 | Invoked child finalizer receives a synthetic completion before the real event | 2026-11-29 | Python execution / invoke |
 | ERRATA-025 | 🟢 | Child origin is absent and session-addressed replies cannot resolve | 2026-11-29 | Python execution / SCXML processor |
+| ERRATA-026 | 🟡 | Python SCXML exports require an adapter for SCION | 2026-11-29 | Python conversion / CONV-I |
 
 ---
 
@@ -1266,6 +1267,21 @@ with 49 indexed outputs. Its independent qualification readback SHA-256 is
 The fixture containers retired and all 17 serving container snapshots
 matched. Deployment and publication remain on hold.
 [Regression tests](../../py/tests/test_child_event_semantics.py)
+
+## ERRATA-026 — Python SCXML exports require an adapter for SCION
+
+The `ca6264e` Python exporter renders the SCXML namespace with an
+automatic prefix and materializes the default `type="scxml"` on
+`send` and `invoke` elements. SCION 5.0.4 reports mismatched tags on
+the round trips of original Alex Z ECMAScript 303 and 233. The raw
+`testInvokeEventOrigin` export stays in `s1` with an unsupported
+processor error. Its original XML passes.
+
+Emit the default SCXML namespace and leave the schema's default
+processor implicit on these two elements. Keep explicit processor
+URIs, dynamic type expressions and extension content. Verify against
+SCION with the unmodified exported bytes.
+[Conversion acceptance](SCJSON-CONV-00-CONCEPTS.md#python-scxml-export-for-scion)
 
 ## How to add an entry
 

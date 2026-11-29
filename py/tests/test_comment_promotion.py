@@ -334,9 +334,8 @@ def test_root_help_text_emits_after_xml_decl_before_scxml():
     assert xml_out.lstrip().startswith("<?xml")
     decl_end = xml_out.index("?>")
     comment_pos = xml_out.index("<!--root doc-->")
-    root_open = re.search(r"<[A-Za-z][A-Za-z0-9_:]*scxml", xml_out)
-    assert root_open is not None
-    assert decl_end < comment_pos < root_open.start()
+    root_pos = xml_out.index("<scxml ")
+    assert decl_end < comment_pos < root_pos
 
 
 # ---------------------------------------------------------------------------

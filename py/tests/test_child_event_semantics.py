@@ -36,11 +36,16 @@ class ObservedContext(DocumentContext):
 
 
 def load(path, loader, tmp_path, order="strict"):
-    """Open the XML file or its independently saved SCJSON conversion."""
+    """Open original XML, saved SCJSON, or the direct SCXML export."""
     if loader == "xml":
         return ObservedContext.from_xml_file(path, ordering_mode=order)
+    handler = SCXMLDocumentHandler()
     saved = tmp_path / "fixture.scjson"
-    saved.write_text(SCXMLDocumentHandler().xml_to_json(path.read_text(encoding="utf-8-sig")), encoding="utf-8")
+    saved.write_text(handler.xml_to_json(path.read_text(encoding="utf-8-sig")), encoding="utf-8")
+    if loader == "roundtrip":
+        exported = tmp_path / "roundtrip.scxml"
+        exported.write_text(handler.json_to_xml(saved.read_text(encoding="utf-8")), encoding="utf-8")
+        return ObservedContext.from_xml_file(exported, ordering_mode=order)
     return ObservedContext.from_json_file(saved, ordering_mode=order)
 
 
@@ -52,10 +57,10 @@ def original(relative):
     return path
 
 
-@pytest.mark.parametrize("loader", ["xml", "scjson"])
+@pytest.mark.parametrize("loader", ["xml", "scjson", "roundtrip"])
 @pytest.mark.parametrize("relative", [AUTO / "test303.scxml", AUTO / "test233.scxml", ORIGIN])
 def test_original(loader, relative, tmp_path):
-    """Verify the authored verdict and event evidence through both file loaders."""
+    """Verify the authored verdict and events on original, saved, and exported bytes."""
     ctx = load(original(relative), loader, tmp_path)
     while ctx.events:
         ctx.trace_step()

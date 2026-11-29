@@ -741,6 +741,23 @@ SCION and execution comparison expectations:
 - Non-conformant SCXML used for negative converter/schema tests MUST fail
   before execution and MUST be documented as such.
 
+### Python SCXML export for SCION
+
+The Python SCXML exporter MUST use the default namespace on SCXML
+elements and keep expanded names intact for extension elements and
+attributes. When the stored `type_value` of an SCXML `send` or `invoke`
+is the default `scxml` alias, the exporter MUST omit the XML `type`
+attribute so the receiver selects the standard default processor.
+Other literal processor choices, dynamic `typeexpr` expressions, and
+opaque extension payloads MUST survive the export. The canonical SCJSON
+fields and defaults still apply on input.
+
+For ERRATA-026, compare original ECMAScript 303, 233, and
+`testInvokeEventOrigin` with their direct Python SCXML exports from
+saved SCJSON using the same settled SCION observer. The exporter output
+itself is the SCION input. Replay the SoS regression tapes on Docker VM.
+[ERRATA-026](ERRATA.md#errata-026--python-scxml-exports-require-an-adapter-for-scion)
+
 Focused test matrix:
 
 - `uber_test` can run a focused checked-in converter corpus without requiring
