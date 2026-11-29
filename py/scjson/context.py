@@ -269,7 +269,7 @@ class DocumentContext(BaseModel):
 
     def _execute_transitions(self, evt: Event | None):
         """Run all exits, then all transition actions, then all entries."""
-        if isinstance(evt, InvocationEvent):
+        if isinstance(evt, InvocationEvent) and evt.run_finalize:
             registered = self._invoke_specs.get(evt.invokeid)
             if registered is not None:
                 spec, owner = registered
@@ -1414,7 +1414,7 @@ class DocumentContext(BaseModel):
                     # Only consume now when a transition for this event exists; otherwise
                     # keep the event queued for normal processing.
                     self._current_event = head_evt
-                    if isinstance(head_evt, InvocationEvent):
+                    if isinstance(head_evt, InvocationEvent) and head_evt.run_finalize:
                         try:
                             self._execute_transitions(head_evt)
                         finally:
@@ -1503,7 +1503,9 @@ class DocumentContext(BaseModel):
         if isinstance(handler, SCXMLChildHandler):
             # Deliver real completion after earlier child outputs.
             self.events.push(handler.child_event(completion))
-            self.events.push(alias)
+            self.events.push(InvocationEvent(
+                name=alias.name, data=data, send_id=inv_id, invokeid=inv_id, run_finalize=False,
+            ))
         else:
             spec_act = self._invoke_specs.get(inv_id)
             if spec_act is not None:
@@ -1534,9 +1536,9 @@ class DocumentContext(BaseModel):
         for inv_id in ids:
             handler = self.invocations.get(inv_id)
             spec_act = self._invoke_specs.pop(inv_id, None)
-            self.events.discard_invocation(inv_id)
+            live_child = isinstance(handler, SCXMLChildHandler) and handler.child is not None
+            self.events.close_invocation(inv_id, canceled=live_child)
             if handler:
-                live_child = isinstance(handler, SCXMLChildHandler) and handler.child is not None
                 try:
                     handler.cancel()
                 except Exception:
