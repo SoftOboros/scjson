@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 import scjson.pydantic as pydantic_models
 import scjson.pydantic_strict as strict_pydantic_models
+from scjson import dataclasses, dataclasses_strict
 from scjson.SCXMLDocumentHandler import SCXMLDocumentHandler
 
 
@@ -222,7 +223,8 @@ def test_xml_to_json_preserves_standard_inclusion_and_resource_surfaces():
     assert round_tripped["final"][0]["donedata"][0]["param"][0]["name"] == "status"
 
 
-def test_export_keeps_processor_defaults_implicit_and_preserves_explicit_choices():
+@pytest.mark.parametrize("family", [dataclasses, dataclasses_strict])
+def test_export_keeps_processor_defaults_implicit_and_preserves_explicit_choices(family):
     """Render SCXML processor defaults without changing extension or JSON data."""
     xml = """<scxml xmlns="http://www.w3.org/2005/07/scxml"
         xmlns:v="urn:vendor" version="1.0">
@@ -244,7 +246,7 @@ def test_export_keeps_processor_defaults_implicit_and_preserves_explicit_choices
         <invoke id="dynamic" typeexpr="service"/>
       </state>
     </scxml>"""
-    handler = SCXMLDocumentHandler()
+    handler = SCXMLDocumentHandler(model_class=family.Scxml)
     saved = handler.xml_to_json(xml)
     exported = handler.json_to_xml(saved)
     root = etree.fromstring(exported.encode("utf-8"))

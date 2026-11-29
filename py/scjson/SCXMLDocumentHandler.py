@@ -72,11 +72,12 @@ class _PayloadParser(XmlParser):
 class _SCXMLSerializer(XmlSerializer):
     """Keep the SCJSON processor default implicit in emitted SCXML."""
 
+    _processor_elements = {f"{{{NAMESPACE}}}send", f"{{{NAMESPACE}}}invoke"}
+
     @classmethod
     def next_attribute(cls, obj, meta, nillable, xsi_type, ignore_optionals):
-        processor_types = (dataclasses_module.ScxmlSendType, dataclasses_module.ScxmlInvokeType)
         for name, value in super().next_attribute(obj, meta, nillable, xsi_type, ignore_optionals):
-            if name == "type" and value == "scxml" and isinstance(obj, processor_types):
+            if name == "type" and value == "scxml" and meta.qname in cls._processor_elements:
                 continue
             yield name, value
 
