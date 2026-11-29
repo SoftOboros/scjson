@@ -41,6 +41,16 @@ class SessionCompletion(Event):
     """Notify the invoker after earlier outbound events from the completed child."""
 
 
+class InvocationEvent(Event):
+    """Carry a real child notification that is eligible for invocation finalization."""
+
+
+class SessionSend(Event):
+    """Hold a scheduled send addressed to a child session."""
+
+    target: str
+
+
 class EventQueue:
     """Deliver internal events first and retain FIFO order in each queue."""
 
@@ -104,6 +114,13 @@ class EventQueue:
         self._internal = deque(event for event in self._internal if event.send_id != send_id)
         self._external = deque(event for event in self._external if event.send_id != send_id)
         return before != len(self._internal) + len(self._external)
+
+    def discard_invocation(self, invokeid: str) -> None:
+        """Drop notifications whose owning invocation has left its state."""
+        self._external = deque(
+            event for event in self._external
+            if not (isinstance(event, InvocationEvent) and event.invokeid == invokeid)
+        )
 
     def __bool__(self) -> bool:
         """Return ``True`` if any events are queued."""

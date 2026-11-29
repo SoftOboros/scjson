@@ -18,12 +18,13 @@ from typing import Any, Callable, Dict, Optional
 from pathlib import Path
 
 from typing import TYPE_CHECKING
-from .events import Event
+from .events import Event, InvocationEvent
 if TYPE_CHECKING:  # pragma: no cover - type hints only
     from .context import DocumentContext
 
 
 OnDone = Callable[[Any], None]
+SCXML_PROCESSOR = "http://www.w3.org/TR/scxml/#SCXMLEventProcessor"
 
 
 class InvokeHandler:
@@ -175,6 +176,20 @@ class SCXMLChildHandler(InvokeHandler):
     def __init__(self, type_name: str, src: Any, payload: Any, on_done: Optional[OnDone] = None) -> None:
         super().__init__(type_name, src, payload, on_done)
         self.child: 'DocumentContext' | None = None
+        self.parent_location: str | None = None
+        self.invoke_id: str | None = None
+
+    @property
+    def location(self) -> str | None:
+        """Return this invocation's routable location while its child is live."""
+        return f"#_scxml_{self.child._session_id}" if self.child is not None else None
+
+    def child_event(self, event: Event) -> InvocationEvent:
+        """Preserve the child's message and attach its session and invocation identity."""
+        return InvocationEvent(
+            name=event.name, data=event.data, send_id=event.send_id,
+            origin=self.location, origintype=SCXML_PROCESSOR, invokeid=self.invoke_id,
+        )
 
     def start(self) -> None:  # noqa: D401
         # Prefer explicit src path
@@ -251,25 +266,21 @@ class SCXMLChildHandler(InvokeHandler):
         except Exception:
             self.child = None
             return
+        if self.child is not None:
+            self.child._parent_location = self.parent_location
         # Attach emitter so child can bubble '#_parent' sends
         try:
-            # Wrap emitter to detect child->parent outputs during initialization and runtime
             original_emitter = self._emit
-            # buffer for child->parent events to enable stable ordering with front insertion
+            # Buffer outputs during initialization and final-state exit.
             self._emit_buffer = []  # type: ignore[attr-defined]
-            self._child_emitted_to_parent = False  # type: ignore[attr-defined]
             def mark_emit(evt):
-                try:
-                    setattr(self, '_child_emitted_to_parent', True)
-                except Exception:
-                    pass
                 # buffer; flushing occurs after init/final phases
                 try:
                     self._emit_buffer.append(evt)  # type: ignore[attr-defined]
                 except Exception:
                     # fallback to immediate emit if buffer missing
                     if callable(original_emitter):
-                        original_emitter(evt)
+                        original_emitter(self.child_event(evt))
             # store original for flushing
             setattr(self, '_parent_emit', original_emitter)  # type: ignore[attr-defined]
             self.child._external_emitter = mark_emit  # type: ignore[attr-defined]
@@ -285,7 +296,6 @@ class SCXMLChildHandler(InvokeHandler):
             if self.child and len(self.child.configuration) == 1:
                 self.child._enter_initial_states(self.child.root_activation)
                 self.child.drain_internal()
-                # flush buffered events in reverse using parent's front emitter to preserve order
                 self._flush_emit_buffer()
         except Exception:
             pass
@@ -298,21 +308,13 @@ class SCXMLChildHandler(InvokeHandler):
         self.child = None
 
     def send(self, name: str, data: Any | None = None) -> None:  # noqa: D401
+        self.send_event(Event(name=name, data=data, origin=self.parent_location, origintype=SCXML_PROCESSOR))
+
+    def send_event(self, evt: Event) -> None:
+        """Deliver an addressed message to the child and collect its outputs."""
         if not self.child:
             return
-        # Send via SCXML Event I/O; mark origintype for child to observe
-        try:
-            from .events import Event
-        except Exception:
-            Event = None  # type: ignore
-        if Event is not None:
-            evt = Event(name=str(name), data=data, origintype="http://www.w3.org/TR/scxml/#SCXMLEventProcessor")
-            try:
-                self.child.events.push(evt)
-            except Exception:
-                self.child.enqueue(name, data)
-        else:
-            self.child.enqueue(name, data)
+        self.child.events.push(evt)
         # Run one external microstep then drain internal transitions
         self.child.microstep()
         self.child.drain_internal()
@@ -332,24 +334,12 @@ class SCXMLChildHandler(InvokeHandler):
                 # so that their sends (e.g. target="#_parent") are emitted
                 # before the parent receives done.invoke.
                 try:
-                    emitted_onexit = self._run_child_final_onexit()
+                    self._run_child_final_onexit()
                 except Exception:
-                    emitted_onexit = False
-                # Prefer front for done.invoke when neither init/runtime emitted
-                # any child->parent events prior to completion.
-                # flush any buffered onexit events before deciding
+                    pass
+                # Flush buffered onexit events before the completion.
                 try:
                     self._flush_emit_buffer()
-                except Exception:
-                    pass
-                prefer_front = not (bool(getattr(self, '_child_emitted_to_parent', False)) or emitted_onexit)
-                try:
-                    setattr(self, '_prefer_front_done', prefer_front)
-                except Exception:
-                    pass
-                # Reset the emitted flag for potential future invocations
-                try:
-                    setattr(self, '_child_emitted_to_parent', False)
                 except Exception:
                     pass
                 self._on_done(evt.data)
@@ -357,17 +347,7 @@ class SCXMLChildHandler(InvokeHandler):
             # Bubble all non-completion events to the parent so that a child's
             # onentry/onexit outputs are observable by the parent interpreter.
             try:
-                setattr(self, '_child_emitted_to_parent', True)
-            except Exception:
-                pass
-            try:
-                self._emit(Event(
-                    name=evt.name,
-                    data=evt.data,
-                    send_id=evt.send_id,
-                    origintype="http://www.w3.org/TR/scxml/#SCXMLEventProcessor",
-                    invokeid=getattr(self, 'invoke_id', None)
-                ))
+                self._emit(self.child_event(evt))
             except Exception:
                 pass
 
@@ -384,7 +364,7 @@ class SCXMLChildHandler(InvokeHandler):
         except Exception:
             pass
 
-    def _run_child_final_onexit(self) -> bool:
+    def _run_child_final_onexit(self) -> None:
         if not self.child:
             return
         try:
@@ -393,8 +373,7 @@ class SCXMLChildHandler(InvokeHandler):
         except Exception:
             ScxmlFinalType = None  # type: ignore
         if ScxmlFinalType is None:
-            return False
-        emitted = False
+            return
         # Identify active final states and run their onexit blocks
         for act in self.child.activations.values():
             try:
@@ -411,8 +390,6 @@ class SCXMLChildHandler(InvokeHandler):
                     # reuse buffering; mark emitted flag when buffer receives
                     original_emitter = getattr(self, '_parent_emit', None)
                     def mark_emit(evt):
-                        nonlocal emitted
-                        emitted = True
                         try:
                             self._emit_buffer.append(evt)  # type: ignore[attr-defined]
                         except Exception:
@@ -426,17 +403,15 @@ class SCXMLChildHandler(InvokeHandler):
                         self.child._external_emitter = getattr(self, '_parent_emit', None)
             except Exception:
                 continue
-        return emitted
 
     def _flush_emit_buffer(self) -> None:
         buf = getattr(self, '_emit_buffer', None)
         emit = getattr(self, '_parent_emit', None)
         if not buf or not callable(emit):
             return
-        # use parent's front insertion; flush in reverse to preserve original order
         try:
-            for evt in reversed(buf):
-                emit(evt)
+            for evt in buf:
+                emit(self.child_event(evt))
         finally:
             try:
                 buf.clear()

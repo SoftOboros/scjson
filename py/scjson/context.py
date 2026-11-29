@@ -16,7 +16,6 @@ import math
 import re
 import time
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 import logging
 from enum import Enum
@@ -34,12 +33,14 @@ from .pydantic import (
     ScxmlFinalType,
     State,
 )
-from .events import Event, EventQueue, InternalEvent, SessionCompletion, StateCompletion
+from .events import (
+    Event, EventQueue, InternalEvent, InvocationEvent, SessionCompletion, SessionSend, StateCompletion,
+)
 from .state_tree import anonymous_state_ids, structural_children
 from .inline_data import inline_data_value
 from .safe_eval import SafeExpressionEvaluator, SafeEvaluationError
 from .activation import ActivationRecord, TransitionSpec, ActivationStatus
-from .invoke import InvokeRegistry, InvokeHandler
+from .invoke import InvokeRegistry, InvokeHandler, SCXMLChildHandler, SCXML_PROCESSOR
 from . import dataclasses as dataclasses_module
 from .ecmascript_array import prepare_array_calls
 from .ecmascript_normalizer import (
@@ -77,9 +78,6 @@ class _EventDataProxy(dict):
             del self[name]
             return
         raise AttributeError(name)
-
-
-SCXML_PROCESSOR = "http://www.w3.org/TR/scxml/#SCXMLEventProcessor"
 
 
 def _system_variables(session_id: str) -> dict[str, Any]:
@@ -138,6 +136,7 @@ class DocumentContext(BaseModel):
     invocations_autoforward: Dict[str, bool] = Field(default_factory=dict)
     _invocations_started_for_state: Set[str] = PrivateAttr(default_factory=set)
     _session_id: str = PrivateAttr(default_factory=lambda: uuid4().hex)
+    _parent_location: str | None = PrivateAttr(default=None)
     _base_dir: Optional[Path] = PrivateAttr(default=None)
     _external_emitter: Optional[Any] = PrivateAttr(default=None)
     # Ordering policy for parent queue emission from child invokes
@@ -182,12 +181,11 @@ class DocumentContext(BaseModel):
         if evt is not None and not isinstance(evt, InternalEvent):
             self._autoforward_event(evt)
 
-        # Process any immediate done.invoke events that were produced by
-        # forwarding the external event, so that transitions on done.invoke
-        # can fire within the same microstep (after finalize).
+        # Preserve same-step completion for compatibility handlers. Real
+        # child events stay queued behind the event currently being handled.
         try:
             while (head := self.events.peek()) is not None:
-                if not getattr(head, "name", "").startswith("done.invoke"):
+                if isinstance(head, InvocationEvent) or not head.name.startswith("done.invoke"):
                     break
                 head_evt = self.events.pop()
                 if head_evt is None:
@@ -271,6 +269,13 @@ class DocumentContext(BaseModel):
 
     def _execute_transitions(self, evt: Event | None):
         """Run all exits, then all transition actions, then all entries."""
+        if isinstance(evt, InvocationEvent):
+            registered = self._invoke_specs.get(evt.invokeid)
+            if registered is not None:
+                spec, owner = registered
+                if owner.id in self.configuration:
+                    for block in spec.finalize:
+                        self._run_actions(block, owner)
         selected = self._select_transitions(evt)
         if not selected:
             return None
@@ -892,10 +897,12 @@ class DocumentContext(BaseModel):
         if target is None and getattr(send, "targetexpr", None) is not None:
             try:
                 target = self._evaluate_expr(send.targetexpr, env)
-            except (SafeEvaluationError, Exception):
-                target = None
+            except Exception as exc:
+                raise _ActionError("error.execution") from exc
+            if not isinstance(target, str) or not target:
+                raise _ActionError("error.execution")
         # Special target to bubble to parent as an external event
-        if target and str(target) in {"#_parent", "#_scxml_parent"}:
+        if target and (target in {"#_parent", "#_scxml_parent"} or target == self._parent_location):
             payload = self._build_send_payload(send, env, act)
             send_id = getattr(send, "id", None)
             if not send_id:
@@ -938,8 +945,9 @@ class DocumentContext(BaseModel):
             return
         # An SCXML processor location addresses this session's event queue.
         self_target = target == f"#_scxml_{self._session_id}"
+        child_target = isinstance(target, str) and target.startswith("#_scxml_") and not self_target
         # Explicit target to a specific invocation by id: target="#_<id>"
-        if isinstance(target, str) and target.startswith("#_") and target != "#_internal" and not self_target:
+        if isinstance(target, str) and target.startswith("#_") and target != "#_internal" and not (self_target or child_target):
             inv_id = target[2:]
             payload = self._build_send_payload(send, env, act)
             handler = self.invocations.get(inv_id)
@@ -952,7 +960,7 @@ class DocumentContext(BaseModel):
                 raise _ActionError("error.communication")
             return
 
-        if target and not self_target and str(target) not in {"#_internal", "_internal"}:
+        if target and not (self_target or child_target) and str(target) not in {"#_internal", "_internal"}:
             logger.warning(
                 "External <send> target '%s' is not supported yet; skipping", target
             )
@@ -981,6 +989,12 @@ class DocumentContext(BaseModel):
             self._set_variable(send.idlocation, send_id, act)
 
         payload = self._build_send_payload(send, env, act)
+        if child_target:
+            self._schedule_event(SessionSend(
+                name=str(event_name), data=payload, send_id=send_id, target=target,
+                origin=f"#_scxml_{self._session_id}", origintype=SCXML_PROCESSOR,
+            ), delay_seconds)
+            return
         event_type = InternalEvent if target in ("#_internal", "_internal") else Event
         event_obj = event_type(
             name=str(event_name), data=payload, send_id=send_id,
@@ -1040,8 +1054,9 @@ class DocumentContext(BaseModel):
         if not body or not body.strip():
             return
 
+        env = self._scope_env(act)
         try:
-            py_body = _normalize_ecmascript_script(body)
+            py_body = _normalize_ecmascript_script(body, datamodel_names=env.keys())
         except ECMAScriptNormalizationError as exc:
             logger.warning(
                 "<script> body contains unsupported ECMAScript (%s): %s",
@@ -1052,7 +1067,6 @@ class DocumentContext(BaseModel):
 
         # Build a mutable local namespace from the current scope so that
         # assignments within the script propagate back to the datamodel.
-        env = self._scope_env(act)
         py_body, script_env = prepare_array_calls(py_body, env, mode="exec")
         local_ns = dict(script_env)
         try:
@@ -1238,13 +1252,26 @@ class DocumentContext(BaseModel):
 
     def _schedule_event(self, event: Event, delay: float) -> None:
         if delay <= 0:
-            self.events.push(event)
+            self._dispatch_scheduled_event(event)
             return
         if self._use_wall_clock:
             self._timer_now = time.monotonic()
         due = self._timer_now + delay
         self.delayed_events.append((due, event))
         self.delayed_events.sort(key=lambda item: item[0])
+
+    def _dispatch_scheduled_event(self, event: Event) -> None:
+        if not isinstance(event, SessionSend):
+            self.events.push(event)
+            return
+        for handler in self.invocations.values():
+            if isinstance(handler, SCXMLChildHandler) and handler.location == event.target:
+                handler.send_event(Event(
+                    name=event.name, data=event.data, send_id=event.send_id,
+                    origin=event.origin, origintype=event.origintype,
+                ))
+                return
+        raise _ActionError("error.communication")
 
     def _cancel_delayed_event(self, send_id: str) -> bool:
         before = len(self.delayed_events)
@@ -1265,7 +1292,10 @@ class DocumentContext(BaseModel):
                 remaining.append((due, evt))
         self.delayed_events = remaining
         for _, evt in sorted(ready, key=lambda item: item[0]):
-            self.events.push(evt)
+            try:
+                self._dispatch_scheduled_event(evt)
+            except _ActionError as exc:
+                self._emit_error(exc.event_name, front=False)
 
     def advance_time(self, seconds: float) -> None:
         if seconds < 0:
@@ -1338,17 +1368,14 @@ class DocumentContext(BaseModel):
                 )
                 try:
                     mode = str(self.ordering_mode).lower()
-                    # strict: enqueue child→parent events normally (tail)
-                    # scion: emulate SCION by using normal enqueue for child emissions,
-                    #        while done.invoke is pushed to front in _on_invoke_done.
-                    # tolerant (default): be generous and use front insertion to surface
-                    # child emissions earlier when charts rely on it.
-                    if mode in {"strict", "scion"}:
-                        handler.set_emitter(lambda e: self.events.push(e))
+                    if isinstance(handler, SCXMLChildHandler) or mode in {"strict", "scion"}:
+                        handler.set_emitter(self.events.push)
                     else:
-                        handler.set_emitter(lambda e: getattr(self.events, 'push_front', self.events.push)(e))
+                        handler.set_emitter(self.events.push_front)
                 except Exception:
                     pass
+                if isinstance(handler, SCXMLChildHandler):
+                    handler.parent_location = f"#_scxml_{self._session_id}"
                 # Inform handler of invocation id for SCXML Event I/O metadata if supported
                 try:
                     setattr(handler, 'invoke_id', inv_id)
@@ -1387,6 +1414,12 @@ class DocumentContext(BaseModel):
                     # Only consume now when a transition for this event exists; otherwise
                     # keep the event queued for normal processing.
                     self._current_event = head_evt
+                    if isinstance(head_evt, InvocationEvent):
+                        try:
+                            self._execute_transitions(head_evt)
+                        finally:
+                            self._current_event = None
+                        continue
                     sel = self._select_transitions(head_evt)
                     if not sel:
                         # If an id-specific event is at the head but only a
@@ -1464,32 +1497,31 @@ class DocumentContext(BaseModel):
         return payload or None
 
     def _on_invoke_done(self, inv_id: str, data: Any = None) -> None:
-        spec_act = self._invoke_specs.get(inv_id)
-        if spec_act is not None:
-            spec, act = spec_act
-            try:
-                self._run_finalize(spec, act, inv_id, data)
-            except Exception:
-                pass
-        # Enqueue done.invoke using the configured ordering policy.
-        #
-        # scion: push to front with generic before id-specific to enable
-        #        same-microstep transitions following SCION's observed order.
-        # tolerant: push to front only when handler indicated preference
-        #           (i.e., no child→parent emissions yet); otherwise use tail.
-        # strict: always use tail ordering (id-specific then generic).
         handler = self.invocations.get(inv_id)
-        mode = str(getattr(self, 'ordering_mode', 'tolerant')).lower()
-        prefer_front = bool(getattr(handler, '_prefer_front_done', False))
-        if mode == "scion" and hasattr(self.events, 'push_front'):
-            self.events.push_front(Event(name="done.invoke", data=data, send_id=inv_id))
-            self.events.push_front(Event(name=f"done.invoke.{inv_id}", data=data, send_id=inv_id))
-        elif prefer_front and hasattr(self.events, 'push_front'):
-            self.events.push_front(Event(name=f"done.invoke.{inv_id}", data=data, send_id=inv_id))
-            self.events.push_front(Event(name="done.invoke", data=data, send_id=inv_id))
+        completion = Event(name=f"done.invoke.{inv_id}", data=data, send_id=inv_id)
+        alias = Event(name="done.invoke", data=data, send_id=inv_id)
+        if isinstance(handler, SCXMLChildHandler):
+            # Deliver real completion after earlier child outputs.
+            self.events.push(handler.child_event(completion))
+            self.events.push(alias)
         else:
-            self.events.push(Event(name=f"done.invoke.{inv_id}", data=data, send_id=inv_id))
-            self.events.push(Event(name="done.invoke", data=data, send_id=inv_id))
+            spec_act = self._invoke_specs.get(inv_id)
+            if spec_act is not None:
+                spec, act = spec_act
+                try:
+                    self._run_finalize(spec, act, inv_id, data)
+                except Exception:
+                    pass
+            # Keep mock and custom-handler completion ordering.
+            if self.ordering_mode == "scion":
+                self.events.push_front(alias)
+                self.events.push_front(completion)
+            elif getattr(handler, "_prefer_front_done", False):
+                self.events.push_front(completion)
+                self.events.push_front(alias)
+            else:
+                self.events.push(completion)
+                self.events.push(alias)
         handler = self.invocations.pop(inv_id, None)
         if handler:
             try:
@@ -1501,14 +1533,16 @@ class DocumentContext(BaseModel):
         ids = list(self.invocations_by_state.get(act.id, []))
         for inv_id in ids:
             handler = self.invocations.get(inv_id)
+            spec_act = self._invoke_specs.pop(inv_id, None)
+            self.events.discard_invocation(inv_id)
             if handler:
+                live_child = isinstance(handler, SCXMLChildHandler) and handler.child is not None
                 try:
                     handler.cancel()
                 except Exception:
                     pass
-                # Execute <finalize> on cancel as per scion-core behavior
-                spec_act = self._invoke_specs.get(inv_id)
-                if spec_act is not None:
+                # Preserve the compatibility hook for mock or unavailable children.
+                if spec_act is not None and not live_child:
                     spec, inv_act = spec_act
                     try:
                         self._run_finalize(spec, inv_act, inv_id, None)
@@ -1678,10 +1712,7 @@ class DocumentContext(BaseModel):
                 ev_map["origin"] = cur_evt.origin
             if getattr(cur_evt, "origintype", None) is not None:
                 ev_map["origintype"] = cur_evt.origintype
-            try:
-                env["_event"] = SimpleNamespace(**ev_map)
-            except Exception:
-                env["_event"] = ev_map
+            env["_event"] = _EventDataProxy(ev_map)
         return env
 
     def _evaluate_expr(self, expr: str, env: Mapping[str, Any]) -> Any:

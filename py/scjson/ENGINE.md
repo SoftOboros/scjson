@@ -171,9 +171,10 @@ new scenario is exercised against scion-core.
 - Targetless transitions are treated as internal: they do not exit any state.
   This is required for handlers such as `done.state.region` that update the
   datamodel but keep the configuration intact until a subsequent transition.
-- External `<send>` targets are not executed; the runtime enqueues
-  `error.communication` and skips delivery.
-- `<script>` blocks are not executed (no-op with a warning).
+- Unsupported external `<send>` targets raise `error.communication`.
+- The ECMAScript script subset supports an initialized `var` statement
+  for an existing visible data location. Other script dialects keep the
+  existing warning and skip behavior.
 
 ### Invoke & Finalize (Scaffolding)
 
@@ -181,7 +182,8 @@ new scenario is exercised against scion-core.
   - On state entry (after `onentry` and initial processing), invocations listed
     under the state are started via a pluggable `InvokeRegistry`.
   - On state exit (before `onexit`), any active invocations for the state are
-    canceled; their `<finalize>` blocks run in the invoking state's scope.
+    canceled. The mock and unavailable-child compatibility hooks run their
+    `<finalize>` blocks in the invoking state's scope.
   - A mock registry ships with three handler types:
     - `mock:immediate`: completes immediately upon start and calls the done
       callback with the initial payload; the engine runs `<finalize>` and enqueues
@@ -197,8 +199,10 @@ new scenario is exercised against scion-core.
   `done.state.*`, `done.invoke.*`) to the active handler via `handler.send(name, data)`.
 - Child SCXML/SCJSON machines bubble their raised events to the parent queue;
   completion is detected via `done.state.<childRootId>`.
-  - The child engine recognizes `<send target="#_parent">` and emits directly
-    into the parent's event queue when an emitter is attached by the invoker.
+  - Real child outputs and id-specific completion carry the child's origin
+    and invoke ID. They run the owning finalizer with the current event
+    before transition selection. See [Invoke & Finalize
+    Semantics](../../docs/ENGINE-PY.md#invoke--finalize-semantics).
 
 Ordering policy
 - The engine exposes an ordering knob for child→parent emissions and done.invoke

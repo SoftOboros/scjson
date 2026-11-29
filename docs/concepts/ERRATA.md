@@ -57,6 +57,9 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-020 | 🟢 | Invalid early Python initialization loses the execution error | 2026-11-24 | Python execution / data |
 | ERRATA-021 | 🟢 | Bare event descriptors miss dot-delimited descendants | 2026-11-24 | Python execution / transition selection |
 | ERRATA-022 | 🟢 | Indented ECMAScript entry scripts fail before an array can grow at its first free index | 2026-11-28 | Python execution / ECMAScript |
+| ERRATA-023 | 🟡 | Initialized ECMAScript var statement reaches Python unchanged | 2026-11-29 | Python execution / ECMAScript |
+| ERRATA-024 | 🟡 | Invoked child finalizer receives a synthetic completion before the real event | 2026-11-29 | Python execution / invoke |
+| ERRATA-025 | 🟡 | Child origin is absent and session-addressed replies cannot resolve | 2026-11-29 | Python execution / SCXML processor |
 
 ---
 
@@ -1190,6 +1193,37 @@ All 13 paired iState runtimes matched the original and the empty-array
 control through both loaders. The private wheel SHA-256 is
 `7c2f23694a9751fc5fbe882586a87b383233d2155b81f61386dcab44fd39b54b`.
 [Regression cases](../../py/tests/test_ecmascript_indexed_entry.py)
+
+## ERRATA-023 — Initialized ECMAScript var statement reaches Python unchanged
+
+Original Alex Z ECMAScript 303 reaches `fail` with `Var1 = 2` on the
+indexed oracle at `397de48` through both file loaders. The script
+normalizer retains JavaScript `var` in an assignment to an existing
+data location. Support the initialized single-binding form for an
+existing visible data location. The Python edition with no declared
+data model remains under the existing dialect policy.
+[Acceptance checklist](../TODO-ENGINE-PY.md#ecmascript-statements-and-invoked-scxml-sessions)
+
+## ERRATA-024 — Invoked child finalizer receives a synthetic completion before the real event
+
+Original Alex Z ECMAScript 233 emits `error.execution` on the indexed
+oracle at `397de48`. The completion callback supplies a synthetic
+`done.invoke` object before the parent handles `childToParent` with
+`aParam = 2`. Run the owning finalizer with the actual dequeued event
+before selection. Preserve the explicit mock and unavailable-child
+compatibility hooks used by existing charts.
+[Acceptance checklist](../TODO-ENGINE-PY.md#ecmascript-statements-and-invoked-scxml-sessions)
+
+## ERRATA-025 — Child origin is absent and session-addressed replies cannot resolve
+
+Original Alex Z `testInvokeEventOrigin` times out on the indexed oracle
+at `397de48`. The `register` event has an invocation ID and processor
+without an origin. Adding the child session URI exposes the second
+failure, since the target parser tries it as an invocation ID. Stamp
+child outputs with the session location and resolve that address to a
+live direct child. Reject an invalid expression and an unavailable
+session at their respective error boundaries.
+[Acceptance checklist](../TODO-ENGINE-PY.md#ecmascript-statements-and-invoked-scxml-sessions)
 
 ## How to add an entry
 
