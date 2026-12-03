@@ -53,6 +53,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-016 | 🟢 | The installed npm reference command can exit successfully without a trace | 2026-11-22 | JavaScript distribution / trace tools |
 | ERRATA-017 | 🟢 | Native Ruby and Rust lose authored order while the release corpus check reports success | 2026-11-23 | Conversion / CONV-I |
 | ERRATA-018 | 🟢 | Four three-engine trace comparisons depend on CI exceptions | 2026-11-23 | Execution / Ruby acceptance |
+| ERRATA-019 | 🟢 | Strict early Python initialization omits syntax errors before entry | 2026-12-02 | Python execution |
 
 ---
 
@@ -1120,6 +1121,36 @@ with five traces per case: SCION on the source XML and Python and Ruby on both
 XML and saved SCJSON. All 60 state sequences matched their expected frames.
 The register records synchronous trace parity on those inputs. The
 invoked-session control exercises queued delivery separately.
+
+## ERRATA-019 — Strict early Python initialization omits syntax errors before entry
+
+**Status.** 🟢 Fixed on the v0.4.4 candidate at `4d3360c05d4fa02894e513018cbad17396a41b89`.
+
+**First seen.** The published 0.4.3 source lineage at `31b73a396`.
+Reproduced on public `main` at `63f085fa`.
+
+**Symptom.** A strictly evaluated early root Python declaration with
+syntactically invalid `expr` kept its raw string. An entry-generated event
+could then reach the queue without the preceding initialization error.
+
+**Root cause.** Root data initialization retained unevaluable expression text.
+The strict startup path did not distinguish initializer syntax failure before
+running automatic entry actions.
+
+**Fix prescription.** During strict, safe, automatically entered early
+Python startup, record an empty field and enqueue one `error.execution` per
+invalid root declaration, in source order. The Python error subtype identifies
+the initialization phase while retaining the existing event name.
+
+**Verification.** The pristine public baseline retained the invalid
+expression and queued only the entry action's event. The focused suite
+observes two errors ahead of the entry event, the valid declaration, and the
+late-binding and lax controls.
+
+**Tracking.** [Python engine guide](../ENGINE-PY.md#overview) and
+[error ordering](../TODO-ENGINE-PY.md).
+
+---
 
 ## How to add an entry
 

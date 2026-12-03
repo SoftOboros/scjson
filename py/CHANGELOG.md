@@ -6,7 +6,13 @@ The Python package version is independent of the JS, Ruby, Rust, Java, Swift,
 Lua, Go, and C# package versions; cross-language work is coordinated through
 the top-level [`CHANGELOG.md`](../CHANGELOG.md).
 
-## 0.4.3 — Unreleased
+## 0.4.4 — Unreleased
+
+- In strict, safe Python execution with automatic early root entry, leave
+  declarations with syntactically invalid initializers empty and queue one
+  `error.execution` for each declaration before entry actions run.
+
+## 0.4.3 — 2026-11-23
 
 - Require Python 3.10 or later and install the Pydantic v2 model adapter.
   The installed sweep can generate vectors and compare traces outside the

@@ -56,7 +56,7 @@ matching `scjson` npm package and put its `scjson-scion-trace` executable on
 `PATH`. For a local npm installation, pass its entry point directly:
 
 ```bash
-npm install scjson@0.4.3
+npm install scjson@0.4.4
 scjson-exec-sweep ./charts --reference "node ./node_modules/scjson/dist/harness.js" --generate-vectors --workdir ./traces
 ```
 
