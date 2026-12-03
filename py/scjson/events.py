@@ -29,6 +29,10 @@ class Event(BaseModel):
     # Note: additional flags may be added in the future
 
 
+class InitializationErrorEvent(Event):
+    """An error queued during early root datamodel initialization."""
+
+
 class StateCompletion(Event):
     """Internal event emitted upon final entry in a compound or parallel state."""
 
