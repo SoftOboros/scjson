@@ -6,9 +6,9 @@ single version stream.
 
 | Language | Path                  | Latest version  | Per-package log |
 |----------|-----------------------|-----------------|------------------|
-| Python   | `py/`                 | 0.4.3           | [`py/CHANGELOG.md`](py/CHANGELOG.md) |
+| Python   | `py/`                 | 0.4.4 candidate | [`py/CHANGELOG.md`](py/CHANGELOG.md) |
 | Ruby     | `ruby/`               | 0.4.1           | (in `git log`)   |
-| JS       | `js/`                 | 0.4.3 candidate | (in `git log`)   |
+| JS       | `js/`                 | 0.4.4 candidate | (in `git log`)   |
 | Rust     | `rust/`               | 0.4.1           | (in `git log`)   |
 | Java     | `java/`               | 0.4.1           | (in `git log`)   |
 | Swift    | `swift/`              | (see swift)     | [`swift/CHANGELOG.md`](swift/CHANGELOG.md) |
@@ -17,6 +17,11 @@ single version stream.
 | C#       | `csharp/`             | (csproj)        | (in `git log`)   |
 
 ## Cross-language entries
+
+### 2026-12-03 — v0.4.4 Python and npm candidates
+
+The Python engine queues strict early initializer errors before entry. The
+matching npm package retains the 0.4.3 JavaScript runtime and reference tools.
 
 ### 2026-11-23 — Release package corrections on v0.4.3
 

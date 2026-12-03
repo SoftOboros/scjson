@@ -29,6 +29,11 @@ the original character data for round trips. The executable IR records the
 decoded constant in the data slot and reserves `expr_source` for an authored
 `expr` attribute.
 
+For strict, safe Python execution with automatic early root entry, a
+syntactically invalid root `<data expr="...">` leaves its field empty.
+The engine queues one `error.execution` for each invalid declaration in
+source order before entry actions can enqueue their own events.
+
 For `<send>` and `<donedata>`, literal `<content>` text keeps its characters,
 including surrounding whitespace. Thus `<content>42</content>` delivers the
 string `"42"`, while `<content expr="6 * 7"/>` delivers the number `42`.

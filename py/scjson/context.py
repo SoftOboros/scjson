@@ -10,6 +10,7 @@ Licensed under the BSD 1-Clause License.
 Runtime execution context with onentry/onexit and history support.
 """
 
+import ast
 import json
 import math
 import re
@@ -33,7 +34,7 @@ from .pydantic import (
     ScxmlFinalType,
     State,
 )
-from .events import Event, EventQueue, StateCompletion
+from .events import Event, EventQueue, InitializationErrorEvent, StateCompletion
 from .state_tree import anonymous_state_ids, structural_children
 from .inline_data import inline_data_value
 from .safe_eval import SafeExpressionEvaluator, SafeEvaluationError
@@ -2137,6 +2138,18 @@ class DocumentContext(BaseModel):
         ctx._ecmascript_mode = getattr(doc, "datamodel_attribute", "python") == "ecmascript"
         ctx.json_order = cls._build_order_map(raw_data, path_map, source_xml)
         ctx.data_model = root_state.local_data
+        binding = getattr(doc.binding, "value", doc.binding)
+        if (doc.datamodel_attribute == "python" and binding in (None, "early")
+                and execution_mode == ExecutionMode.STRICT and not allow_unsafe_eval and not defer_initial):
+            for datamodel in doc.datamodel:
+                for data in datamodel.data:
+                    if data.expr is None:
+                        continue
+                    try:
+                        ast.parse(data.expr.strip(), mode="eval")
+                    except (SyntaxError, ValueError):
+                        root_state.local_data[data.id] = None
+                        ctx.events.push(InitializationErrorEvent(name="error.execution"))
         ctx._index_activations(root_state)
         if ctx.activations[root_state.id] is not root_state:
             # "__scxml_root__" is a legal authored state ID. Move the

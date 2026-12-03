@@ -186,6 +186,9 @@ Comparison Tooling
 - [x] Add integration coverage for normalized `<send><content>` payloads to ensure parity with scion-core. (`py/tests/test_engine.py::test_send_content_*`)
 - [x] Add focused tests for deep history across parallel and donedata precedence (content dominates params).
 - [x] Add ordering tests for `error.execution` and `error.communication` vs normal events; prioritize error events in the queue.
+- [x] In strict, safe Python execution, queue invalid early root initializer
+  errors before automatic entry actions. The late-binding and lax controls
+  preserve their existing behavior.
 - [x] Finalize evaluation in parallel (234): Added unit ensuring only the completing invocation's `<finalize>` runs and canceled siblings do not. (`py/tests/test_engine.py::test_finalize_only_runs_in_invoking_state_in_parallel`)
 - [x] SCXML Event I/O metadata: `_event.origintype` and `_event.invokeid` populated for child↔parent sends; explicit `#_<invokeId>` parent→child target supported.
 - [x] Invoke start semantics: execute `<invoke>` at macrostep end for states entered and not exited; implement multi-event matching for transitions (`event="a b"`).
