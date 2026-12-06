@@ -31,6 +31,7 @@ local function print_usage()
 Usage: scjson <command> [options] <path>
 
 Commands:
+  pptx <mode>       Export or import editable PowerPoint charts.
   json <path>       Convert SCXML files to scjson.
   xml <path>        Convert scjson files to SCXML.
   validate <path>   Round-trip files without writing output.
@@ -588,6 +589,9 @@ end
 -- @return integer shell exit code
 local function main(argv)
     local first = argv[1]
+    if first == 'pptx' then
+        return require('pptx.cli').run(argv)
+    end
     if not first or first == '-h' or first == '--help' or first == 'help' then
         print_usage()
         return first and 0 or 1
