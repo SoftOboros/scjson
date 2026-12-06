@@ -37,6 +37,7 @@ public class ScjsonCli implements Runnable {
                 .addSubcommand("xml", new ScjsonToScxml())
                 .addSubcommand("validate", new ValidateCommand())
                 .addSubcommand("run", new RunCommand())
+                .addSubcommand("pptx", new PptxCommand())
                 .execute(args);
         System.exit(exitCode);
     }
