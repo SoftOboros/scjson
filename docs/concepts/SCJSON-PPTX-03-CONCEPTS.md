@@ -1,8 +1,8 @@
 # SCJSON-PPTX-03 Qualification
 
 **Document ID:** SCJSON-PPTX-03\
-**Revision:** 0.9.0\
-**Status:** The Python reference and eight maintained-language PPTX candidates have local exchange evidence. Release qualification remains open.
+**Revision:** 0.10.0\
+**Status:** The nine maintained PPTX implementations are integrated in a qualified local source candidate. Installed-package and release qualification remain open.
 
 ## §0 Authority
 
@@ -45,14 +45,14 @@ Use the converter inventory from the [existing parity harness](../../py/uber_tes
 | Language or implementation | PPTX import | PPTX export | Qualification |
 | --- | --- | --- | --- |
 | Python | Implemented | Implemented | Local reference evidence |
-| JavaScript / TypeScript | Implemented in lane | Implemented in lane | Node and desktop PowerPoint local evidence |
-| Ruby | Implemented in lane | Implemented in lane | Ubuntu CLI and desktop PowerPoint local evidence |
-| Rust | Implemented in lane | Implemented in lane | Linux CLI and desktop PowerPoint local evidence |
-| Java | Implemented in lane | Implemented in lane | Ubuntu CLI and desktop PowerPoint local evidence |
-| Go | Implemented in lane | Implemented in lane | Ubuntu CLI and desktop PowerPoint local evidence |
-| Swift | Implemented in lane | Implemented in lane | Ubuntu CLI and desktop PowerPoint local evidence |
-| C# | Implemented in lane | Implemented in lane | Linux CLI and desktop PowerPoint local evidence |
-| Lua | Implemented in lane | Implemented in lane | Ubuntu CLI and desktop PowerPoint local evidence |
+| JavaScript / TypeScript | In source candidate | In source candidate | Node and desktop PowerPoint local evidence |
+| Ruby | In source candidate | In source candidate | Ubuntu CLI and desktop PowerPoint local evidence |
+| Rust | In source candidate | In source candidate | Linux CLI and desktop PowerPoint local evidence |
+| Java | In source candidate | In source candidate | Ubuntu CLI and desktop PowerPoint local evidence |
+| Go | In source candidate | In source candidate | Ubuntu CLI and desktop PowerPoint local evidence |
+| Swift | In source candidate | In source candidate | Ubuntu CLI and desktop PowerPoint local evidence |
+| C# | In source candidate | In source candidate | Linux CLI and desktop PowerPoint local evidence |
+| Lua | In source candidate | In source candidate | Ubuntu CLI and desktop PowerPoint local evidence |
 
 For each implementation, exercise its public import and export in all three modes. Run its own round trip, import a reference deck, and have the Python reference import a deck it produced. Share the pinned PowerPoint-edited specimens for geometry, reordered links, and paste/refusal controls. Compare canonical SCJSON, supported layout fields, order, link destinations, diagnostics, and repeat-import changes. Record the exact implementation and installed artifact, corpus revision, and desktop build for native trials. Compare the recovered chart and measured output. Equivalent decks can have different serialized bytes.
 
@@ -65,6 +65,12 @@ The second wave adds Go, Swift, Java, Ruby, and Lua from independent Ubuntu 24.0
 Each port passed the shared authored-coordinate and baseline admission checks and its existing converter tests. Each recovered the saved Office-edited Bézier handle, output tag, and outgoing label, with the caption edit recorded in review. Python re-imported each combined re-export with an empty review. Windows desktop PowerPoint 16.0 build 20228 saved and reopened the neutral fixture in all three views. The bubble and combined decks also passed after a desktop slide reorder. Both readers recovered the canonical chart with empty layout reviews. Independent readback verified the reciprocal saved slide targets after reopening.
 
 In PowerPoint 16.0.20228.20158, a single clipboard paste of each Python-reference slide block into its own fresh deck retained all tagged object identities and both reciprocal links. Both tag jumps landed on the intended copied slide in each saved presentation's live slideshow. PowerPoint dropped the presentation-level baseline in both copies. All 126 importer checks passed across the nine readers and two specimens. Fragment review required the exact source baseline, the current chart, and the explicitly selected object IDs. Wrong instances and same-instance baselines with different digests were refused before output. With matching context, each reader returned selected scope and an empty layout review without writing chart output in review-only mode. Explicit chart output preserved the supplied chart's content. Pasting slides individually and installed distribution packages remain separate qualification cases.
+
+### Source readiness
+
+The integrated source preserves the qualified Python reference and all eight native port revisions. The local integration smoke repeated 48 exports and 96 imports using the three delivery modes and the previously built native CLI artifacts. The standard Python SCXML and SCJSON conversion commands also round-tripped with the optional PPTX dependency blocked. [Source and evidence hashes](../../tests/pptx_corpus/interop/qualification.json)
+
+The source pin includes the tested Swift revision. Further automatic state sizing and wide-sheet continuation placement require their own renderer qualification.
 
 ## §4 Cutover
 
@@ -161,3 +167,10 @@ The owner ratified the combined walkthrough. scjson qualification precedes an iS
 **Change kind:** execution evidence\
 **Touches:** Native slideshow navigation and copied-fragment admission\
 **Summary:** Recorded the two PowerPoint clipboard specimens, live reciprocal navigation and matching-baseline admission across the nine local readers.
+
+### 0.10.0 — 2026-12-06 — integrated source candidate
+
+- Author — Codex
+- Change kind — source and evidence pin
+- Touches — All nine PPTX implementations and the nested Swift revision
+- Summary — Recorded the integrated source and repeated exchange smoke. Installed-package qualification and product cutover remain open.

@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-06",
+  "source_base": "00b17a61dec41fda5ea33968f6ccde210f3462c4",
+  "tutorial": {
+    "revision": "a442d41ed4ba7b2fbb421699591e581ef538d55a",
+    "examples": 21
+  },
+  "python_source_sha256": {
+    "cli.py": "d8304fcda277208faa66c5dc39035c4a37d21d10f37355826d04034500dc9b2c",
+    "pptx_cli.py": "e065d40ed11a0e94f25c7f5f0d414e774bcd353a06998c304a89013561a7a13b",
+    "pptx_package.py": "14ef2f0f18436bdc973137fcba90feccb845cc338185dbc44b17e4e2f7dc3181",
+    "pptx_layout.py": "29a5363b2d56f996944a4833aef52bcc21d4a14b795966d43024db22f36676ef",
+    "pptx_render.py": "0360b3c1a98be0465217a802a676cb64f42fd4945d5da1bbf3c3443583137485"
+  },
+  "python_reference_receipt": {
+    "receipt": "scjson-pptx-wave-reference-2026-12-06/source.json",
+    "sha256": "88359346db9d233cbc0c7dbb595ba1bab85674a9c00b8b92fd69619891fb5109"
+  },
+  "second_wave_receipt": {
+    "receipt": "scjson-pptx-wave2-2026-12-06/matrix.json",
+    "sha256": "46dd9a958b925b72936d04db3d7aa9626ed46bd834bcda0a5def8a42c8f508f6"
+  },
+  "language_candidates": {
+    "javascript": {
+      "revision": "bc409bb9bafc4569936352e8e5fb7b8a079f4e55",
+      "scope": "js",
+      "receipt": "scjson-pptx-wave-js-2026-12-06/exchange/results.json",
+      "sha256": "921c8c7c52e4c338df9a97c7a44450cb95c7fb127f4d5ed46a5a4f62225ad3f5",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/javascript/results.json",
+        "sha256": "614e3dd2ac5aa92d8b877b1089dbad49ad3ab51904deed7fdf19ad017e4b7e3b"
+      }
+    },
+    "rust": {
+      "revision": "416b32d8c927587e1fe222b1e59041b92fa482a3",
+      "scope": "rust",
+      "receipt": "scjson-pptx-wave-rust-2026-12-06/exchange-pinned/results.json",
+      "sha256": "d90d745e3c0e24147fd3d986a6994463e35bc79fc6694c9353e19d29ea24b969",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/rust/results.json",
+        "sha256": "963a13450f8dfba706166971630afa78d8aec7c3974db0aba3173d4053b7e219"
+      }
+    },
+    "csharp": {
+      "revision": "bf0b710ec637d9fd8b0ef603452cfc64a92721db",
+      "scope": "csharp",
+      "receipt": "scjson-pptx-wave-csharp-2026-12-06/exchange/results.json",
+      "sha256": "53491fbd429d583d6d0d2856dd58af8e964edb6f6b49407a2785201271ff70bc",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/csharp/results.json",
+        "sha256": "2b381977ea58055157595982c4b87977f56644269b3448a757b8e8b521fe0257"
+      }
+    },
+    "go": {
+      "revision": "d1218bc781295bb1a5da50d724a6744aa030a8e8",
+      "scope": "go",
+      "receipt": "scjson-pptx-wave2-go-2026-12-06/exchange/results.json",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/go/results.json",
+        "sha256": "7fac0d224df9e8cb8efae2a3e4d795515aefdc75dbdf4a6047a03a2012b2fb4e"
+      }
+    },
+    "swift": {
+      "revision": "d65a4cff498f3ff6f81ef56c755b2dff1e54f7d4",
+      "scope": "swift",
+      "receipt": "scjson-pptx-wave2-swift-2026-12-06/exchange/results.json",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/swift/results.json",
+        "sha256": "854fdffb408b1f5597462334b8316edfffa96fdd913d5f62132fa78f3f84c79d"
+      }
+    },
+    "java": {
+      "revision": "8485bd7b29daa4aa7582219e04b2871a6538d57f",
+      "scope": "java",
+      "receipt": "scjson-pptx-wave2-java-2026-12-06/exchange/results.json",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/java/results.json",
+        "sha256": "6638ea4cb96242e2c08776c6e67176679c314fc1e25943f05da5862eaaec30b9"
+      }
+    },
+    "ruby": {
+      "revision": "0007d54118e7e5db6eea3866d427112dabee6ad3",
+      "scope": "ruby",
+      "receipt": "scjson-pptx-wave2-ruby-2026-12-06/exchange/results.json",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/ruby/results.json",
+        "sha256": "32240093f637292ac4a1d3069da9ee43c626c39cbccd1a18af11b8de37935656"
+      }
+    },
+    "lua": {
+      "revision": "04b2b99a02cac6d16a3c9bd94c8858dc27197edd",
+      "scope": "lua",
+      "receipt": "scjson-pptx-wave2-lua-2026-12-06/exchange/results.json",
+      "exports": 132,
+      "imports": 264,
+      "integration_smoke": {
+        "receipt": "scjson-pptx-readiness-2026-12-06/integrated/lua/results.json",
+        "sha256": "193f241d2c91cff9e6fcd5162f173303ea5cd39b13ea641b08f3a3f78b24c016"
+      }
+    }
+  },
+  "shared_exchange": {
+    "charts": 22,
+    "exports": 1056,
+    "imports": 2112,
+    "failures": 0
+  },
+  "integrated_smoke": {
+    "charts": 1,
+    "exports": 48,
+    "imports": 96,
+    "failures": 0
+  },
+  "native_paste": {
+    "receipt": "scjson-pptx-native-cross-deck-2026-12-06/imports.json",
+    "sha256": "885394121301e03c1836c903512f7fcca82e73617fbf453197a94d3bbd7e9aed",
+    "office_version": "16.0.20228.20158",
+    "checks": 126,
+    "slide_jumps": 4,
+    "failures": 0,
+    "specimens": [
+      {
+        "view": "bubble",
+        "deck_sha256": "ca0172d421b88aa71ee9c2b2073ae9d549f6846090d0bc29f510d84ee12f2dcc",
+        "baseline_sha256": "dc9f33788afda87fc7102c3ff7b3dd675bb33327678bda1ae55708110287e4d8"
+      },
+      {
+        "view": "both",
+        "deck_sha256": "dcd093fa3f0b75e0aff88997efb29972ab32897e23ebe3ea3d343df47a7f0790",
+        "baseline_sha256": "dddc7604c5132f62ee7881931fb87f63c78197997a9d5710d5e5004c57ee869f"
+      }
+    ]
+  },
+  "qualification": "Local source candidate and pinned native CLI artifacts. Installed-package qualification remains open."
+}
