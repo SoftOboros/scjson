@@ -33,6 +33,11 @@ Status tiers:
 | C# | Beta | CLI stabilised; parity audit in progress. |
 | Lua | Experimental | Minimal subset converter. |
 
+PPTX import and export have their own conformance matrix. All nine maintained
+implementations have local exchange and copied-fragment evidence. Installed
+distribution packages and release publication remain open.
+[PPTX language qualification](concepts/SCJSON-PPTX-03-CONCEPTS.md#3-language-qualification)
+
 ## Test Harness
 
 Run the compatibility sweep locally with:

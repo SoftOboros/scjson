@@ -1,0 +1,37 @@
+{
+  "state": [
+    {
+      "state": [
+        {
+          "transition": [
+            {
+              "event": "go",
+              "target": ["Done"],
+              "other_attributes": {
+                "transition_drawing": "{\"version\":1,\"branches\":[{\"target\":\"Done\",\"outgoing\":{\"sheet\":\"Working\",\"label\":{\"x\":481,\"y\":89},\"tag\":{\"origin\":{\"x\":640,\"y\":140},\"width\":130,\"height\":35,\"rotation\":0},\"path\":{\"from\":{\"u\":1,\"v\":0.5},\"to\":\"tag\",\"start\":{\"x\":388,\"y\":164},\"segments\":[{\"kind\":\"line\",\"end\":{\"x\":453,\"y\":164}},{\"kind\":\"cubic\",\"first\":{\"x\":510,\"y\":87},\"second\":{\"x\":590,\"y\":218},\"end\":{\"x\":640,\"y\":157.5}}]}},\"incoming\":{\"sheet\":null,\"tag\":{\"origin\":{\"x\":34,\"y\":197},\"width\":110,\"height\":35,\"rotation\":0}}}]}",
+                "vendorID": "A",
+                "vendorId": "B"
+              }
+            },
+            {"event": "again"}
+          ],
+          "id": "Ready",
+          "other_attributes": {
+            "POSITION_X": "210.125",
+            "position_y": "132"
+          }
+        }
+      ],
+      "id": "Working",
+      "initial_attribute": ["Ready"]
+    }
+  ],
+  "final": [{"id": "Done"}],
+  "initial": ["Working"],
+  "version": 1.0,
+  "datamodel_attribute": "null",
+  "state_order": ["state", "final"],
+  "other_attributes": {
+    "pptx_table_layout": "{\"version\":1,\"tables\":{\"T-001\":{\"origin\":{\"x\":12.5,\"y\":33}}}}"
+  }
+}

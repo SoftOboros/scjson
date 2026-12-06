@@ -18,6 +18,9 @@ dependencies = [
     "xsdata-pydantic>=24.5",
 ]  # runtime + tooling for CLI, engine, and vector utilities
 
+[project.optional-dependencies]
+pptx = ["python-pptx>=1.0,<2"]
+
 [project.scripts]
 scjson = "scjson.__main__:main"  # installs the main CLI as `scjson`
 scjson-exec-compare = "exec_compare:main"
