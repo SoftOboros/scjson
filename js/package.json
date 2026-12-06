@@ -81,5 +81,10 @@
     "jest": "^30.0.4",
     "typescript": "^5.8.3",
     "undici-types": "^7.12.0"
+  },
+  "optionalDependencies": {
+    "pptxgenjs": "^4.0.1",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
   }
 }

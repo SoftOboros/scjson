@@ -365,3 +365,30 @@ docker pull iraa/scjson:latest
 
 
 All source code in this directory is released under the BSD 1-Clause license. See [LICENSE](./LICENSE) and [LEGAL.md](./LEGAL.md) for details.
+
+
+## Editable PowerPoint interchange
+
+The Node CLI uses optional npm dependencies for PPTX conversion. Install them
+with the package's normal dependencies or explicitly select
+`npm install --include=optional`. The installed `scjson` command and the
+checkout's `node js/bin/scjson.js` entry point use the same arguments.
+
+```sh
+scjson pptx export machine.scjson --view both -o machine.pptx
+scjson pptx import machine.pptx -o recovered.scjson --review review.json
+scjson pptx import edited.pptx -o updated.scjson --review review.json --accept 1
+```
+
+Export supports `tabular`, `bubble`, and `both`. Every deck carries its
+complete SCJSON and authored positions for either view. Treat decks as chart
+data when sharing them. Import previews supported layout edits in the JSON
+review. Supply selected change numbers with `--accept`, or accept every
+eligible change with `--accept-all`.
+
+For copied fragments, retain the original export's `--baseline-out` file.
+Import the fragment with that exact `--baseline`, the copied object keys as
+repeated `--select` arguments, and the `--current` SCJSON document. Include the
+sheet frame in the copied scope when reviewing geometry. See the
+[interchange qualification plan](../docs/concepts/SCJSON-PPTX-03-CONCEPTS.md)
+for profile coverage and the shared Python exchange corpus.

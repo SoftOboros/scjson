@@ -7,5 +7,5 @@
  * Licensed under the BSD 1-Clause License.
  */
 
-const { program } = require('../dist/index.js');
-program.parse(process.argv);
+const { program, runCli } = require('../dist/index.js');
+runCli(program, process.argv);

@@ -11,6 +11,7 @@
  */
 
 const fs = require('fs');
+const { registerPowerPoint, runCli } = require('./pptxCli.js');
 const path = require('path');
 const { Command } = require('commander');
 const {
@@ -247,8 +248,10 @@ program
     }
   });
 
+registerPowerPoint(program);
+
 if (require.main === module) {
-  program.parse(process.argv);
+  runCli(program, process.argv);
 }
 
-module.exports = { program, xmlToJson, jsonToXml };
+module.exports = { program, runCli, xmlToJson, jsonToXml };
