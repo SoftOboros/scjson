@@ -3,6 +3,7 @@ PATH
   specs:
     scjson (0.4.3)
       nokogiri
+      rubyzip (~> 2.3)
 
 GEM
   remote: https://rubygems.org/
@@ -38,6 +39,7 @@ GEM
       diff-lcs (>= 1.2.0, < 2.0)
       rspec-support (~> 3.13.0)
     rspec-support (3.13.4)
+    rubyzip (2.3.2)
 
 PLATFORMS
   aarch64-linux-gnu

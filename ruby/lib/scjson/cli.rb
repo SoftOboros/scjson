@@ -33,6 +33,10 @@ module Scjson
       puts(help_text)
       return
     end
+    if cmd == 'pptx'
+      require_relative 'pptx/cli'
+      return exit(Pptx.cli(argv))
+    end
     if cmd == 'engine-trace'
       return engine_trace(argv)
     end
@@ -67,7 +71,7 @@ module Scjson
   #
   # @return [String] A one-line summary of the CLI purpose.
   def self.help_text
-    'scjson - SCXML <-> scjson converter, validator, and engine trace'
+    'scjson - SCXML <-> scjson converter, validator, engine trace, and PowerPoint interchange'
   end
 
   ##

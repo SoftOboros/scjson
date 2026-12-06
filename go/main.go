@@ -119,6 +119,7 @@ func main() {
 	}
 
 	app.Commands = []*cli.Command{
+		pptxCommand,
 		{
 			Name:  "json",
 			Usage: "Convert SCXML to scjson",

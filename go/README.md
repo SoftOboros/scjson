@@ -24,4 +24,18 @@ scjson xml path/to/machine.scjson
 scjson validate path/to/dir -r
 ```
 
+### PowerPoint interchange
+
+Use `tabular`, `bubble`, or `both` to choose the editable slides. Each deck embeds the complete canonical SCJSON and the authored layout for both views. Import previews the edits and can recover the chart directly from the deck.
+
+```bash
+scjson pptx export chart.scjson --view both -o chart.pptx
+scjson pptx import chart.pptx -o recovered.scjson --review layout.json
+scjson pptx import chart.pptx -o updated.scjson --review layout.json --accept 1
+```
+
+Use `--accept` with a numbered change from the review, or `--accept-all` to apply every eligible change. Table layout, state positions, sheet tag and label positions, and line and cubic control points can be edited on a sheet with its tagged frame intact. Conflicts and changes to chart-derived captions appear in the review. Importing the unchanged layout recovers the original SCJSON bytes.
+
+To review copied slides that lost the presentation baseline, save it during export with `--baseline-out`. Supply that same file with `--baseline`, supply the current chart with `--current`, and repeat `--select` for each logical object in the copied scope, including each sheet frame.
+
 All source code in this directory is released under the BSD 1-Clause license. See [LICENSE](./LICENSE) and [LEGAL.md](./LEGAL.md) for details.

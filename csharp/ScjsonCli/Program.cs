@@ -30,6 +30,9 @@ public static class Program
             return 0;
         }
 
+        if (args[0] == "pptx")
+            return PptxCli.Run(args[1..]);
+
         var command = args[0].ToLowerInvariant();
         var options = ParseOptions(args);
         string path = options.Path ?? string.Empty;
@@ -60,7 +63,7 @@ public static class Program
     /// </summary>
     private static void PrintUsage()
     {
-        Console.WriteLine("scjson [xml|json|validate] <path> [options]");
+        Console.WriteLine("scjson [xml|json|validate|pptx] <path> [options]");
         Console.WriteLine("  --help, -h          Show this message");
         Console.WriteLine("  -o, --output PATH   Output file or directory");
         Console.WriteLine("  -r, --recursive     Process directories recursively");

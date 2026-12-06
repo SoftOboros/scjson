@@ -39,6 +39,27 @@ scjson xml path/to/machine.scjson
 scjson validate path/to/dir -r
 ```
 
+### PowerPoint interchange
+
+The PowerPoint command reads and writes native tabular and bubble
+statecharts. Choose `tabular`, `bubble`, or `both` when exporting.
+The deck carries the complete canonical SCJSON and authored layout
+baseline, including data for the representation omitted from the slides.
+
+```bash
+scjson_rust pptx export chart.scjson --view both -o chart.pptx
+scjson_rust pptx import chart.pptx -o recovered.scjson --review layout.json
+scjson_rust pptx import chart.pptx --accept-all -o updated.scjson --review layout.json
+```
+
+Import previews native layout edits. Use `--accept <review-id>` to apply
+particular changes or `--accept-all` to apply all eligible changes.
+Conflicting observations stay in the review. For a copied fragment, carry
+the original baseline with `--baseline-out` during export and supply it
+with `--baseline`, the current chart with `--current`, and the reviewed
+native object IDs with repeated `--select` flags. Include the frame of
+each selected sheet in that scope.
+
 ## Known Issues
 None at this time.
 

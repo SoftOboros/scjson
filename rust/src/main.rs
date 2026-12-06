@@ -11,6 +11,8 @@ use scjson::{json_to_xml_opts, xml_to_json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod pptx;
+
 /// CLI arguments.
 #[derive(Parser)]
 #[command(name = "scjson", about = "SCXML <-> scjson converter and validator")]
@@ -22,6 +24,11 @@ struct Cli {
 /// Sub-commands supported by the CLI.
 #[derive(Subcommand)]
 enum Commands {
+    /// Import and export native PowerPoint statechart decks.
+    Pptx {
+        #[command(subcommand)]
+        command: pptx::Command,
+    },
     /// Convert SCXML to scjson.
     Json {
         /// Input file or directory.
@@ -174,6 +181,13 @@ fn validate_file(path: &Path) -> bool {
 fn main() {
     let cli = Cli::parse();
     let success = match cli.command {
+        Commands::Pptx { command } => match command.run() {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("Error: {error}");
+                false
+            }
+        },
         Commands::Json {
             path,
             output,
