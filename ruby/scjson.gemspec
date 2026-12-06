@@ -20,4 +20,5 @@ Gem::Specification.new do |spec|
   spec.executables = ['scjson']
   spec.require_paths = ['lib']
   spec.add_runtime_dependency 'nokogiri'
+  spec.add_runtime_dependency 'rubyzip', '~> 2.3'
 end
