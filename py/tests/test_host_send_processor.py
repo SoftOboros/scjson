@@ -182,10 +182,16 @@ def test_content_expr_becomes_the_entry_data() -> None:
 
 @pytest.mark.parametrize(
     "addressing",
-    ['target="#_parent"', 'targetexpr="\'#_parent\'"'],
+    [
+        'target="#_parent"',
+        'targetexpr="\'#_parent\'"',
+        'target="#_internal"',
+        'targetexpr="\'#_internal\'"',
+        'target="_internal"',
+    ],
 )
 def test_target_on_host_send_gives_error_execution(addressing: str) -> None:
-    """The host processor has no addresses: a target gives ``error.execution``."""
+    """The host processor has no addresses: any target, ``#_internal`` included, gives ``error.execution``."""
     ctx = _start(f'<send type="x-host" event="ping" {addressing}/>')
     assert _leaf(ctx) == {"err_exec"}
     assert ctx.take_host_outbox() == []
