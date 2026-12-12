@@ -13,6 +13,7 @@ Runtime execution context with onentry/onexit and history support.
 import ast
 import json
 import math
+import os
 import re
 import time
 from pathlib import Path
@@ -34,7 +35,7 @@ from .pydantic import (
     ScxmlFinalType,
     State,
 )
-from .events import Event, EventQueue, InitializationErrorEvent, StateCompletion
+from .events import Event, EventQueue, HostSend, InitializationErrorEvent, StateCompletion
 from .state_tree import anonymous_state_ids, structural_children
 from .inline_data import inline_data_value
 from .safe_eval import SafeExpressionEvaluator, SafeEvaluationError
@@ -80,13 +81,27 @@ class _EventDataProxy(dict):
 
 
 SCXML_PROCESSOR = "http://www.w3.org/TR/scxml/#SCXMLEventProcessor"
+# EXTENSION (not W3C SCXML): a platform-defined Event I/O Processor, admitted by
+# SCXML 1.0 section 6.2.5 ("Processors MAY support other types"). A <send> of
+# this type has no target and leaves the session: it is never enqueued here and
+# the host reads it with DocumentContext.take_host_outbox(). Names are proposals.
+HOST_PROCESSOR = "https://softoboros.com/istate/host"
+HOST_PROCESSOR_TYPES = frozenset({HOST_PROCESSOR, "x-host"})
+SCXML_PROCESSOR_TYPES = frozenset({"scxml", SCXML_PROCESSOR})
+# Off by default: any other <send type> is still treated as SCXML (scjson's
+# historical deviation). On: SCXML 1.0 section 6.2.5 error.execution instead.
+REJECT_UNSUPPORTED_SEND_TYPES_ENV = "SCJSON_REJECT_UNSUPPORTED_SEND_TYPES"
 
 
 def _system_variables(session_id: str) -> dict[str, Any]:
     # Build a fresh view so expression-side mutations cannot alter routing.
     return {
         "_sessionid": session_id,
-        "_ioprocessors": {SCXML_PROCESSOR: _EventDataProxy(location=f"#_scxml_{session_id}")},
+        "_ioprocessors": {
+            SCXML_PROCESSOR: _EventDataProxy(location=f"#_scxml_{session_id}"),
+            # The host reaches the session through the API, not an address.
+            HOST_PROCESSOR: _EventDataProxy(location=None),
+        },
     }
 
 
@@ -143,6 +158,10 @@ class DocumentContext(BaseModel):
     # Ordering policy for parent queue emission from child invokes
     ordering_mode: str = "tolerant"  # tolerant | strict | scion
     _leaf_ids: Set[str] = PrivateAttr(default_factory=set)
+    reject_unsupported_send_types: bool = Field(
+        default_factory=lambda: os.environ.get(REJECT_UNSUPPORTED_SEND_TYPES_ENV) == "1"
+    )
+    _host_outbox: List[Event] = PrivateAttr(default_factory=list)
 
     # ------------------------------------------------------------------ #
     # Interpreter API – the real engine would call these
@@ -158,6 +177,10 @@ class DocumentContext(BaseModel):
 
         self.events.push(Event(name=evt_name, data=data))
 
+    def take_host_outbox(self) -> List[Event]:
+        """Return and clear the host-processor sends, oldest first (EXTENSION)."""
+        taken, self._host_outbox = self._host_outbox, []
+        return taken
 
     def microstep(self) -> None:
         """Execute one microstep of the interpreter."""
@@ -890,6 +913,13 @@ class DocumentContext(BaseModel):
             logger.warning("<send> missing event name; action skipped")
             return
 
+        send_type = self._send_type(send, env)
+        if send_type in HOST_PROCESSOR_TYPES:
+            self._do_host_send(send, event_name, env, act)
+            return
+        if send_type not in SCXML_PROCESSOR_TYPES and self.reject_unsupported_send_types:
+            raise _ActionError("error.execution")  # SCXML 1.0 section 6.2.5
+
         target = getattr(send, "target", None)
         if target is None and getattr(send, "targetexpr", None) is not None:
             try:
@@ -961,6 +991,27 @@ class DocumentContext(BaseModel):
             # Signal communication error per SCXML error event guidance
             raise _ActionError("error.communication")
 
+        delay_seconds = self._send_delay_seconds(send, env)
+        send_id = self._send_id(send, act)
+        payload = self._build_send_payload(send, env, act)
+        event_obj = Event(
+            name=str(event_name), data=payload, send_id=send_id,
+            origin=target if self_target else None,
+            origintype=SCXML_PROCESSOR if self_target else None,
+        )
+        self._schedule_event(event_obj, delay_seconds)
+
+    def _send_type(self, send: Any, env: Mapping[str, Any]) -> str:
+        if getattr(send, "typeexpr", None) is not None:
+            try:
+                return str(self._evaluate_expr(send.typeexpr, env))
+            except Exception as exc:
+                if self.reject_unsupported_send_types:
+                    raise _ActionError("error.execution") from exc
+                return "scxml"  # historical behaviour: type not consulted
+        return str(getattr(send, "type_value", None) or "scxml")
+
+    def _send_delay_seconds(self, send: Any, env: Mapping[str, Any]) -> float:
         delay_seconds: Optional[float]
         if getattr(send, "delayexpr", None) is not None:
             try:
@@ -976,19 +1027,25 @@ class DocumentContext(BaseModel):
                 getattr(send, "delay", None),
             )
             delay_seconds = 0.0
+        return delay_seconds
 
+    def _send_id(self, send: Any, act: ActivationRecord) -> Optional[str]:
         send_id = getattr(send, "id", None)
         if not send_id and getattr(send, "idlocation", None):
             send_id = str(uuid4())
             self._set_variable(send.idlocation, send_id, act)
+        return send_id
 
+    def _do_host_send(self, send: Any, event_name: Any, env: Mapping[str, Any],
+                      act: ActivationRecord) -> None:
+        """Hand a message to the host: it leaves the session (EXTENSION)."""
+        if getattr(send, "target", None) is not None or getattr(send, "targetexpr", None) is not None:
+            raise _ActionError("error.execution")  # no addresses: section 6.2.4
+        delay_seconds = self._send_delay_seconds(send, env)
+        send_id = self._send_id(send, act)
         payload = self._build_send_payload(send, env, act)
-        event_obj = Event(
-            name=str(event_name), data=payload, send_id=send_id,
-            origin=target if self_target else None,
-            origintype=SCXML_PROCESSOR if self_target else None,
-        )
-        self._schedule_event(event_obj, delay_seconds)
+        self._schedule_event(HostSend(name=str(event_name), data=payload, send_id=send_id),
+                             delay_seconds)
 
     def _do_cancel(self, cancel: Any, act: ActivationRecord) -> None:
         env = self._scope_env(act)
@@ -1236,9 +1293,15 @@ class DocumentContext(BaseModel):
         env = self._scope_env(act)
         return env.get(name)
 
+    def _deliver_scheduled(self, event: Event) -> None:
+        if isinstance(event, HostSend):
+            self._host_outbox.append(event)
+        else:
+            self.events.push(event)
+
     def _schedule_event(self, event: Event, delay: float) -> None:
         if delay <= 0:
-            self.events.push(event)
+            self._deliver_scheduled(event)
             return
         if self._use_wall_clock:
             self._timer_now = time.monotonic()
@@ -1271,7 +1334,7 @@ class DocumentContext(BaseModel):
                 remaining.append((due, evt))
         self.delayed_events = remaining
         for _, evt in sorted(ready, key=lambda item: item[0]):
-            self.events.push(evt)
+            self._deliver_scheduled(evt)
 
     def advance_time(self, seconds: float) -> None:
         if seconds < 0:

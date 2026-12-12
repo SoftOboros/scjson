@@ -37,6 +37,10 @@ class StateCompletion(Event):
     """Internal event emitted upon final entry in a compound or parallel state."""
 
 
+class HostSend(Event):
+    """Hold a send through the host Event I/O Processor; it leaves the session."""
+
+
 class EventQueue:
     """Simple FIFO for external/internal events."""
 
