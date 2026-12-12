@@ -1392,7 +1392,12 @@ send land on the same external queue through the same processor.
 
 **Downstream impact.** Every external event that this session's SCXML
 processor delivers to the session now carries the same `origin` and
-`origintype`, whether the send was untargeted or self-addressed.
+`origintype`, whether the send was untargeted or self-addressed. The same
+holds for an untargeted send whose `type` is not a supported processor
+while `SCJSON_REJECT_UNSUPPORTED_SEND_TYPES` is off, the default; such a
+send was already delivered by this processor, and a self-targeted one
+already carried both fields. With the switch on such a send raises
+`error.execution` before it is built (unchanged, open question Q2).
 Unchanged, all with no origin: `<raise>`; `<send target="#_internal">`;
 the platform events `error.*`, `done.state.*` and `done.invoke*`; and host
 sends through the outbox. The origins of child-to-parent and
@@ -1419,6 +1424,11 @@ text, since no copy was available offline. The W3C IRP comments in 336,
   probe totals from 259/131/24 to 264/126/24.
 - The three positive regressions fail with the change reverted. The two
   negative controls pass both with and without it.
+- Later regressions pin the unsupported-type case with the switch off, a
+  reply through `typeexpr="_event.origintype"` and
+  `targetexpr="_event.origin"`, and the unchanged origin of
+  `done.invoke.<id>` (child location) and `done.invoke` (none); each
+  turns red under a mutation of the code it covers.
 
 Python 352 still fails because that port expects the alias `'scxml'`
 instead of the processor URI. The host Event I/O mutant table is

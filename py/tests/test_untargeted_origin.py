@@ -9,7 +9,8 @@ Verify that an untargeted SCXML ``<send>`` carries this session's SCXML
 processor location as ``_event.origin`` and the SCXML processor URI as
 ``_event.origintype`` (ERRATA-028). The negative controls check that
 internal events, ``<raise>``, platform events and host sends stay without
-an origin.
+an origin. The later tests pin an unsupported send type with the reject
+switch off, a reply through both fields, and the invocation completion.
 """
 
 from pydantic import PrivateAttr
@@ -127,3 +128,51 @@ def test_negative_control_host_send_gains_no_origin():
     [sent] = ctx.take_host_outbox()
     assert (sent.name, sent.origin, sent.origintype) == ("out", None, None)
     assert not ctx.events
+
+
+def test_untargeted_send_with_unsupported_type_and_reject_switch_off(monkeypatch):
+    """With the reject switch off (the default) an unsupported type is still sent by this processor."""
+    monkeypatch.delenv("SCJSON_REJECT_UNSUPPORTED_SEND_TYPES", raising=False)
+    ctx = DocumentContext.from_xml_string(HEAD + """
+      <state id="s0"><onentry>
+        <send event="other" type="http://example.com/other"/>
+      </onentry></state></scxml>""")
+    assert ctx.reject_unsupported_send_types is False
+    event = ctx.events.pop()
+    assert (event.name, event.origin, event.origintype) == ("other", _location(ctx), SCXML_PROCESSOR)
+
+
+def test_reply_through_origintype_and_origin_reaches_this_session():
+    """``typeexpr="_event.origintype"`` with ``targetexpr="_event.origin"`` replies to this session."""
+    ctx = _run(HEAD + """
+      <state id="s0">
+        <onentry><send event="foo"/></onentry>
+        <transition event="foo" target="s1">
+          <send event="bar" typeexpr="_event.origintype" targetexpr="_event.origin"/>
+        </transition>
+        <transition event="*" target="fail"/>
+      </state>
+      <state id="s1">
+        <transition event="bar" target="pass"/>
+        <transition event="*" target="fail"/>
+      </state>
+      <final id="pass"/><final id="fail"/></scxml>""")
+    assert "pass" in ctx.configuration
+    assert not any(evt.name.startswith("error.") for evt in ctx._observed)
+
+
+def test_negative_control_invocation_completion_keeps_its_origin():
+    """Negative control: ``done.invoke.<id>`` keeps the child location; ``done.invoke`` stays without origin."""
+    ctx = _run(HEAD + """
+      <state id="s0">
+        <invoke id="ch" type="scxml"><content>
+          <scxml xmlns="http://www.w3.org/2005/07/scxml" datamodel="ecmascript" initial="f"><final id="f"/></scxml>
+        </content></invoke>
+        <transition event="done.invoke.ch" target="pass"/>
+      </state><final id="pass"/></scxml>""")
+    assert "pass" in ctx.configuration
+    completion = _observed(ctx, "done.invoke.ch")
+    assert completion.origin.startswith("#_scxml_") and completion.origin != _location(ctx)
+    assert (completion.origintype, completion.invokeid) == (SCXML_PROCESSOR, "ch")
+    alias = _observed(ctx, "done.invoke")
+    assert (alias.origin, alias.origintype, alias.invokeid) == (None, None, "ch")
