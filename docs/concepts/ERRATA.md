@@ -54,6 +54,30 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-017 | 🟢 | Native Ruby and Rust lose authored order while the release corpus check reports success | 2026-11-23 | Conversion / CONV-I |
 | ERRATA-018 | 🟢 | Four three-engine trace comparisons depend on CI exceptions | 2026-11-23 | Execution / Ruby acceptance |
 | ERRATA-019 | 🟢 | Strict early Python initialization omits syntax errors before entry | 2026-12-02 | Python execution |
+| ERRATA-020 | 🟢 | Internal raises compete with ready external sends and repeated send IDs survive cancellation | 2026-11-24 | Python execution / timers |
+| ERRATA-021 | 🟢 | Invalid early Python initialization loses the execution error | 2026-11-24 | Python execution / data |
+| ERRATA-022 | 🟢 | Bare event descriptors miss dot-delimited descendants | 2026-11-24 | Python execution / transition selection |
+
+**Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
+ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
+entries ERRATA-019 to ERRATA-026; they are merged here as ERRATA-020 to
+ERRATA-027, each old number plus one:
+
+| Held number | Number here | Entry |
+|---|---|---|
+| 019 | 020 | Internal event priority and cancellation of pending sends |
+| 020 | 021 | Invalid early root data initializer loses the execution error |
+| 021 | 022 | Bare event descriptor fails to select its descendants |
+| 022 | 023 | Indented entry scripts fail to write the first free array index |
+| 023 | 024 | Initialized ECMAScript var statement reaches Python unchanged |
+| 024 | 025 | Invoked child finalizer receives a synthetic completion before the real event |
+| 025 | 026 | Child origin is absent and session-addressed replies cannot resolve |
+| 026 | 027 | Python SCXML exports require an adapter for SCION |
+
+Rows 023 to 027 arrive with later merges of the held branches. ERRATA-021
+widens ERRATA-019's strict-only scope: an invalid early Python initializer
+now queues `error.execution` in lax mode as well, using ERRATA-019's
+initialization error type re-based on the internal event (owner answer O2).
 
 ---
 
@@ -1151,6 +1175,54 @@ late-binding and lax controls.
 [error ordering](../TODO-ENGINE-PY.md).
 
 ---
+## ERRATA-020 — Internal event priority and cancellation of pending sends
+
+Python 0.4.3 takes the wildcard to `fail` in original Alex Z 423 in both
+authored dialects. A local immediate send and a later raise entered one FIFO.
+The candidate separates internal and external delivery, preserves FIFO within
+each queue, and keeps a child session's outbound result ahead of its completion
+notification. Alex Z 423 now enters `s1` before consuming the external sends
+and reaches `pass` at 1,000 ms. Removing the raise reaches `fail`.
+Repeated execution of one authored send also exposed first-match removal.
+The candidate removes every still-undelivered send with the selected ID.
+Tests cover ready and delayed copies and preserve unrelated deliveries.
+[Regression cases](../../py/tests/test_event_queue_priority.py) · [Processing model](https://www.w3.org/TR/scxml/#AlgorithmforSCXMLInterpretation) · [Cancel](https://www.w3.org/TR/scxml/#cancel)
+
+## ERRATA-021 — Invalid early root data initializer loses the execution error
+
+In original Python 277 the root initializer `1 = 1` is invalid as an
+expression. Python 0.4.3 retained its text and eventually took the timeout.
+For an early-bound root Python syntax error, the candidate leaves the location
+declared and queues one internal `error.execution` per invalid expression
+before initial entry. The chart handles it, assigns 1 to `Var1`, and reaches
+`pass`. Replacing the expression with `0` leaves the clock to take the
+`fail` transition. The check covers both file loaders. Late binding, failed
+external resources and other evaluation errors require separate witnesses.
+[Regression cases](../../py/tests/test_invalid_root_initializer.py) · [Data initialization](https://www.w3.org/TR/scxml/#DataBinding)
+
+## ERRATA-022 — Bare event descriptor fails to select its descendants
+
+Python 0.4.3 treated a bare descriptor as an exact string. For example, on
+Alex Z 208 an additional `event2.child` could fall through to the wildcard.
+The candidate handles the SCXML token-prefix rule, including the equivalent
+`go`, `go.`, and `go.*` descriptors. Tests check case, dot boundaries,
+multiple descriptors, the wildcard, and both loaders. `go.more` selects
+`go` while `going` continues to the next transition.
+[Regression cases](../../py/tests/test_event_descriptors.py) · [Event descriptors](https://www.w3.org/TR/scxml/#EventDescriptors)
+
+The private qualification wheel for these entries was built from upstream
+main `63f085fa` and identifies the two edited engine modules. Its SHA-256
+is `abdc19c785c9cb762a48c32b6abae4b3159fb1661393b5e273a1733a5121bd30`.
+The 0.4.3 registry artifact remains the reproduction baseline.
+The fixes are recorded on local branch `codex/scjson-timer-oracle`. On
+docker-vm the candidate passed 43 focused upstream tests. The paired
+generator passed 48 compiled Rust and TypeScript replays of nine original
+charts and three controls through XML and SCJSON. Each replay rejected its
+wrong clock golden. SCION independently reproduced the original ECMAScript
+423 verdict and the opposite omitted-raise verdict. SCION 5.0.4 differs
+on the separate trailing-period descriptor probe, as recorded in the
+engine guide.
+[Acceptance checklist](../TODO-ENGINE-PY.md#published-043-timer-and-initialization-oracle-corrections)
 
 ## How to add an entry
 

@@ -250,3 +250,26 @@ Phases & Checklists
         when ``--advance-time`` is not explicitly provided.
   - [x] Add ``--variants-per-event`` knobs on vector_gen/compare/sweep.
 - Phase 3: parallel/invoke refinements and minimization.
+## Published 0.4.3 timer and initialization oracle corrections
+
+Acceptance follows the W3C SCXML processing algorithm, event descriptors,
+data initialization, and cancel semantics. The existing event names and trace
+fields apply. These are behavioral corrections to the Python reference.
+
+- An internal raise MUST be consumed before a ready external send. Authored
+  raises and local sends MUST retain their relative order within their queue.
+  Existing handler-error aliases and invocation notifications have dedicated
+  ordering rules. Original Alex Z 423 in both dialects MUST reach
+  its authored pass final. Removing the raise MUST change the result.
+- An early-bound root Python data expression with invalid syntax MUST queue
+  `error.execution` before chart entry. The data location MUST remain declared
+  and assignable. Original Python 277 MUST reach pass after assigning that
+  location, and its valid-initializer control MUST take the timeout.
+- A bare event descriptor MUST match the exact token or its dot-delimited
+  descendants. Cancellation MUST remove every matching undelivered send,
+  including sends ready for external delivery. Repeated execution of one
+  authored send is the duplicate-ID witness.
+- Verify both XML and saved SCJSON, the original public-wheel failures and the
+  candidate successes, with independent observations from generated software.
+
+[W3C SCXML](https://www.w3.org/TR/scxml/) · [Errata register](concepts/ERRATA.md)

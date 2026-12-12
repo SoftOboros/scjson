@@ -29,12 +29,20 @@ class Event(BaseModel):
     # Note: additional flags may be added in the future
 
 
-class InitializationErrorEvent(Event):
+class InternalEvent(Event):
+    """An event addressed to its own session's internal queue."""
+
+
+class InitializationErrorEvent(InternalEvent):
     """An error queued during early root datamodel initialization."""
 
 
-class StateCompletion(Event):
+class StateCompletion(InternalEvent):
     """Internal event emitted upon final entry in a compound or parallel state."""
+
+
+class SessionCompletion(Event):
+    """Notify the invoker after earlier outbound events from the completed child."""
 
 
 class HostSend(Event):
@@ -42,11 +50,17 @@ class HostSend(Event):
 
 
 class EventQueue:
-    """Simple FIFO for external/internal events."""
+    """Deliver internal events first and retain FIFO order in each queue."""
 
     def __init__(self) -> None:
         """Create an empty queue."""
-        self._q: Deque[Event] = deque()
+        self._internal: Deque[Event] = deque()
+        self._external: Deque[Event] = deque()
+
+    @property
+    def _q(self) -> Deque[Event]:
+        """Return the combined delivery order for existing debugging tools."""
+        return self._internal + self._external
 
     def push(self, evt: Event) -> None:
         """Append ``evt`` to the queue.
@@ -54,7 +68,8 @@ class EventQueue:
         :param evt: ``Event`` instance to enqueue.
         :returns: ``None``
         """
-        self._q.append(evt)
+        queue = self._internal if isinstance(evt, InternalEvent) else self._external
+        queue.append(evt)
 
     def push_front(self, evt: Event) -> None:
         """Prepend ``evt`` to the queue with priority.
@@ -65,40 +80,39 @@ class EventQueue:
         :param evt: ``Event`` instance to enqueue at the front.
         :returns: ``None``
         """
-        self._q.appendleft(evt)
+        queue = self._internal if isinstance(evt, InternalEvent) else self._external
+        queue.appendleft(evt)
+
+    def peek(self) -> Optional[Event]:
+        """Return the next event without consuming it, or None if both queues are empty."""
+        queue = self._internal or self._external
+        return queue[0] if queue else None
 
     def pop(self) -> Optional[Event]:
         """Remove and return the next event if available.
 
         :returns: The next ``Event`` or ``None`` when empty.
         """
-        return self._q.popleft() if self._q else None
+        queue = self._internal or self._external
+        return queue.popleft() if queue else None
 
     def pop_state_completion(self) -> Optional[Event]:
         """Take a pending state completion without consuming an external event."""
-        if self._q and isinstance(self._q[0], StateCompletion):
+        if isinstance(self.peek(), (StateCompletion, SessionCompletion)):
             return self.pop()
         return None
 
     def cancel(self, send_id: str) -> bool:
-        """Remove first queued event matching ``send_id``.
+        """Remove all queued events matching ``send_id``.
 
         :returns: ``True`` when an event was removed.
         """
 
-        if not self._q:
-            return False
-        removed = False
-        new_queue: Deque[Event] = deque()
-        while self._q:
-            evt = self._q.popleft()
-            if not removed and evt.send_id == send_id:
-                removed = True
-                continue
-            new_queue.append(evt)
-        self._q = new_queue
-        return removed
+        before = len(self._internal) + len(self._external)
+        self._internal = deque(event for event in self._internal if event.send_id != send_id)
+        self._external = deque(event for event in self._external if event.send_id != send_id)
+        return before != len(self._internal) + len(self._external)
 
     def __bool__(self) -> bool:
         """Return ``True`` if any events are queued."""
-        return bool(self._q)
+        return bool(self._internal or self._external)
