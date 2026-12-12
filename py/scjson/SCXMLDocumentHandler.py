@@ -33,8 +33,8 @@ from . import dataclasses as dataclasses_module
 from .dataclasses import Scxml as Scxml
 from .executable_keys import validate_executable_keys
 from .execution_order import (
-    InvalidRegionOrder, InvalidStructuralOrder, MisplacedExecutionOrder, canonical_json, capture_order,
-    ordered_state_children, restore_order, validate_order_location,
+    NAMESPACE, InvalidRegionOrder, InvalidStructuralOrder, MisplacedExecutionOrder,
+    canonical_json, capture_order, ordered_state_children, restore_order, validate_order_location,
 )
 from xml.etree import ElementTree as ET
 from xml.etree import ElementInclude
@@ -67,6 +67,19 @@ class _PayloadParser(XmlParser):
                         value.content.append(text)
                     break
         return bound
+
+
+class _SCXMLSerializer(XmlSerializer):
+    """Keep the SCJSON processor default implicit in emitted SCXML."""
+
+    _processor_elements = {f"{{{NAMESPACE}}}send", f"{{{NAMESPACE}}}invoke"}
+
+    @classmethod
+    def next_attribute(cls, obj, meta, nillable, xsi_type, ignore_optionals):
+        for name, value in super().next_attribute(obj, meta, nillable, xsi_type, ignore_optionals):
+            if name == "type" and value == "scxml" and meta.qname in cls._processor_elements:
+                continue
+            yield name, value
 
 
 def _load_included_file(href, parse, encoding=None):
@@ -120,7 +133,7 @@ class SCXMLDocumentHandler:
         self.parser = _PayloadParser(
             config=ParserConfig(fail_on_unknown_properties=fail_on_unknown_properties)
         )
-        self.serializer = XmlSerializer(
+        self.serializer = _SCXMLSerializer(
             config=SerializerConfig(
                 pretty_print=pretty, encoding="utf-8", xml_declaration=True
             )
@@ -161,7 +174,7 @@ class SCXMLDocumentHandler:
             f.write(xml_string)
 
     def to_string(self, instance) -> str:
-        return restore_order(instance, self.serializer.render(instance))
+        return restore_order(instance, self.serializer.render(instance, ns_map={None: NAMESPACE}))
 
     def _fix_decimal(obj):
         if isinstance(obj, Enum):

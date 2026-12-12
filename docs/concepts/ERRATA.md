@@ -61,6 +61,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-024 | 🟢 | Initialized ECMAScript var statement reaches Python unchanged | 2026-11-29 | Python execution / ECMAScript |
 | ERRATA-025 | 🟢 | Invoked child finalizer receives a synthetic completion before the real event | 2026-11-29 | Python execution / invoke |
 | ERRATA-026 | 🟢 | Child origin is absent and session-addressed replies cannot resolve | 2026-11-29 | Python execution / SCXML processor |
+| ERRATA-027 | 🟢 | Python SCXML exports require an adapter for SCION | 2026-11-29 | Python conversion / CONV-I |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
@@ -78,8 +79,8 @@ ERRATA-027, each old number plus one:
 | 025 | 026 | Child origin is absent and session-addressed replies cannot resolve |
 | 026 | 027 | Python SCXML exports require an adapter for SCION |
 
-Rows 024 to 026 arrived with merge step 3; row 027 arrives with the
-last merge of the held branches. ERRATA-021
+Rows 024 to 026 arrived with merge step 3 and row 027 with merge step 4,
+the last merge of the held branches. ERRATA-021
 widens ERRATA-019's strict-only scope: an invalid early Python initializer
 now queues `error.execution` in lax mode as well, using ERRATA-019's
 initialization error type re-based on the internal event (owner answer O2).
@@ -1319,6 +1320,57 @@ with 49 indexed outputs. Its independent qualification readback SHA-256 is
 The fixture containers retired and all 17 serving container snapshots
 matched. Deployment and publication remain on hold.
 [Regression tests](../../py/tests/test_child_event_semantics.py)
+
+## ERRATA-027 — Python SCXML exports require an adapter for SCION
+
+The `ca6264e` Python exporter renders the SCXML namespace with an
+automatic prefix and materializes the default `type="scxml"` on
+`send` and `invoke` elements. SCION 5.0.4 reports mismatched tags on
+the round trips of original Alex Z ECMAScript 303 and 233. The raw
+`testInvokeEventOrigin` export stays in `s1` with an unsupported
+processor error. Its original XML passes.
+
+Emit the default SCXML namespace and leave the schema's default
+processor implicit on these two elements. Keep explicit processor
+URIs, dynamic type expressions and extension content. Verify against
+SCION with the unmodified exported bytes.
+[Conversion acceptance](SCJSON-CONV-00-CONCEPTS.md#python-scxml-export-for-scion)
+
+### Verification for ERRATA-027
+
+Docker VM qualified source `e8c980aab52c43f7072cdbc4eded77150702acc1`.
+The preceding exporter reproduced all three raw SCION failures with
+the same archived bytes. The candidate fed its exact XML exports from
+the pinned SCJSON directly to SCION 5.0.4. All six runs settled at
+`pass` with matching authored lifecycle. The host regenerated each
+saved SCJSON file byte for byte from its original XML.
+The asynchronous SCION observer still uses JSDOM's isolated realm.
+No export adapter runs between conversion and SCION.
+
+ECMAScript 303 matched `Var1 = 1`. ECMAScript 233 delivered
+`childToParent` with `aParam = 2` before the guarded transition and
+matched `Var1 = 2`. The origin chart recorded registration and one
+completion from the same child session with no timeout. Strict Python
+matched on the original XML, saved SCJSON, and raw export for all three
+charts. All 28 focused VM tests passed. Both supported Python dataclass
+families preserved explicit processor URIs, dynamic types, opaque
+markup and canonical JSON.
+
+Eight original SoS replays and four raw-export replays passed. The
+raw exports matched at 17 checkpoints covering the audio deadline and
+payload, stop-time finalization, indexed data and full parallel
+activation. All seven native SoS vectors passed and the runner rejected
+the wrong boot golden.
+
+The R2 source archive SHA-256 is
+`8cfcc63075412f45cec58a68e26e591703cfe1a880e092abc6e2b7fb7aacf0b3`.
+The VM archive SHA-256 is
+`ee2cd1d93f0e59f65bbeb3cd69b5e6befe43c6969d2ce19647c6ba3f137836df`
+with 61 verified outputs. The readback SHA-256 is
+`83d880d749ef89d1e6e4aa151678d3cd23ea8594c31e0e7c233b61f06fda3836`.
+The fixture containers and cgroups retired with all 17 serving
+container snapshots matching. Deployment and publication remain held.
+[Converter regression](../../py/tests/test_conv_h.py) · [Originals and round trips](../../py/tests/test_child_event_semantics.py)
 
 ## How to add an entry
 

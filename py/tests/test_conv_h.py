@@ -16,11 +16,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+from lxml import etree
 import pytest
 from pydantic import ValidationError
 
 import scjson.pydantic as pydantic_models
 import scjson.pydantic_strict as strict_pydantic_models
+from scjson import dataclasses, dataclasses_strict
 from scjson.SCXMLDocumentHandler import SCXMLDocumentHandler
 
 
@@ -219,6 +221,57 @@ def test_xml_to_json_preserves_standard_inclusion_and_resource_surfaces():
     )
     assert round_tripped["state"][0]["onentry"][0]["send"][0]["target"] == "#_parent"
     assert round_tripped["final"][0]["donedata"][0]["param"][0]["name"] == "status"
+
+
+@pytest.mark.parametrize("family", [dataclasses, dataclasses_strict])
+def test_export_keeps_processor_defaults_implicit_and_preserves_explicit_choices(family):
+    """Render SCXML processor defaults without changing extension or JSON data."""
+    xml = """<scxml xmlns="http://www.w3.org/2005/07/scxml"
+        xmlns:v="urn:vendor" version="1.0">
+      <state id="idle" v:type="scxml">
+        <onentry>
+          <send event="default"/>
+          <send event="legacy" type="scxml"/>
+          <send event="standard" type="http://www.w3.org/TR/scxml/#SCXMLEventProcessor"/>
+          <send event="custom" type="urn:example:processor"/>
+          <send event="dynamic" typeexpr="processor"/>
+          <send event="payload"><content>
+            <packet xmlns="" type="scxml"><v:part v:value="scxml"/><send type="scxml"/></packet>
+          </content></send>
+        </onentry>
+        <invoke id="default"/>
+        <invoke id="legacy" type="scxml"/>
+        <invoke id="standard" type="http://www.w3.org/TR/scxml/"/>
+        <invoke id="custom" type="urn:example:service"/>
+        <invoke id="dynamic" typeexpr="service"/>
+      </state>
+    </scxml>"""
+    handler = SCXMLDocumentHandler(model_class=family.Scxml)
+    saved = handler.xml_to_json(xml)
+    exported = handler.json_to_xml(saved)
+    root = etree.fromstring(exported.encode("utf-8"))
+    assert root.prefix is None
+    assert root.nsmap[None] == "http://www.w3.org/2005/07/scxml"
+    ns = {"sc": root.nsmap[None]}
+
+    sends = root.findall(".//sc:onentry/sc:send", ns)
+    assert all(node.prefix is None for node in sends)
+    assert [node.get("type") for node in sends] == [
+        None, None, "http://www.w3.org/TR/scxml/#SCXMLEventProcessor",
+        "urn:example:processor", None, None,
+    ]
+    assert sends[4].get("typeexpr") == "processor"
+    invokes = root.findall(".//sc:invoke", ns)
+    assert [node.get("type") for node in invokes] == [
+        None, None, "http://www.w3.org/TR/scxml/", "urn:example:service", None,
+    ]
+    assert invokes[4].get("typeexpr") == "service"
+    state = root.find("sc:state", ns)
+    assert state.get("{urn:vendor}type") == "scxml"
+    packet = sends[5].find("sc:content/packet", ns)
+    assert packet.get("type") == packet.find("send").get("type") == "scxml"
+    assert packet.find("{urn:vendor}part").get("{urn:vendor}value") == "scxml"
+    assert json.loads(handler.xml_to_json(exported)) == json.loads(saved)
 
 
 def test_xinclude_preserve_mode_keeps_include_directive_as_extension():

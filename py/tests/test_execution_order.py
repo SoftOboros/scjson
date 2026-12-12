@@ -120,7 +120,8 @@ def test_legacy_input_and_canonical_singleton_elseif(model):
     del block["execution_order"]
     doc = model.Scxml.model_validate(raw)
     assert '"execution_order"' not in doc.model_dump_json()
-    assert "<ns0:elseif " in HANDLER.json_to_xml(json.dumps(raw))
+    exported = ET.fromstring(HANDLER.json_to_xml(json.dumps(raw)))
+    assert exported.find(f".//{{{NS}}}elseif").get("cond") == "True"
 
 
 @pytest.mark.parametrize("order", [
