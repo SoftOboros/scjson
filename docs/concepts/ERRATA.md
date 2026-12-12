@@ -62,6 +62,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-025 | 🟢 | Invoked child finalizer receives a synthetic completion before the real event | 2026-11-29 | Python execution / invoke |
 | ERRATA-026 | 🟢 | Child origin is absent and session-addressed replies cannot resolve | 2026-11-29 | Python execution / SCXML processor |
 | ERRATA-027 | 🟢 | Python SCXML exports require an adapter for SCION | 2026-11-29 | Python conversion / CONV-I |
+| ERRATA-028 | 🟢 | Untargeted SCXML sends carry no origin | 2026-12-12 | Python execution / SCXML processor |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
@@ -1371,6 +1372,63 @@ with 61 verified outputs. The readback SHA-256 is
 The fixture containers and cgroups retired with all 17 serving
 container snapshots matching. Deployment and publication remain held.
 [Converter regression](../../py/tests/test_conv_h.py) · [Originals and round trips](../../py/tests/test_child_event_semantics.py)
+
+## ERRATA-028 — Untargeted SCXML sends carry no origin
+
+**Symptom.** At `e2a8896`, original Alex Z Mandatory 336 and 349 reach
+`fail` in both dialects, and ECMAScript 352 does too. This holds under
+both the stepped clock and the probe method; the base, the merged branch
+and the held line all reproduce it. Each chart sends an untargeted
+`<send event="foo"/>` and then reads `_event.origin` (336, 349, which
+reply with `targetexpr="_event.origin"`) or `_event.origintype` (352).
+`py/scjson/context.py:1013-1017` set both fields only when the send named
+this session's own `#_scxml_<sessionid>` explicitly. An untargeted send
+reached the queue with neither field, so the reply target evaluated to
+nothing and raised `error.execution`.
+
+**Root cause.** The untargeted case was not treated as an external event
+from this session's SCXML Event I/O Processor. It is one: both kinds of
+send land on the same external queue through the same processor.
+
+**Downstream impact.** Every external event that this session's SCXML
+processor delivers to the session now carries the same `origin` and
+`origintype`, whether the send was untargeted or self-addressed.
+Unchanged, all with no origin: `<raise>`; `<send target="#_internal">`;
+the platform events `error.*`, `done.state.*` and `done.invoke*`; and host
+sends through the outbox. The origins of child-to-parent and
+parent-to-child events are unchanged. Reading `_event.origintype` on an
+internal event in the Python engine still raises `error.execution`,
+because the key is absent. The public trace records only the event name
+and data, so trace output is unchanged.
+
+**Fix prescription.** For an SCXML-processor send that does not go to the
+internal queue, set `origin` to `#_scxml_<sessionid>` (this session's
+`_ioprocessors` location) and `origintype` to the SCXML processor URI.
+The owner decided this ("Yes, set it", Q-336, 2026-12-12). The SCXML
+Recommendation's wording on these fields was not checked against its
+text, since no copy was available offline. The W3C IRP comments in 336,
+349 and 352 state the expected behavior.
+
+**Verification.** On the Windows host, Python only, against `e2a8896`:
+- The unit suite went from 1070 passed, 1 failed, 2 skipped to 1075/1/2;
+  the only additions are the five regression ids, and the one failure is
+  the unchanged Swift fixture case.
+- Under both the stepped clock and the probe method, exactly ECMAScript and
+  Python 336 and 349 and ECMAScript 352 moved from `fail` to `pass`, and
+  nothing else moved. Stepped totals went from 272/121/21 to 277/116/21;
+  probe totals from 259/131/24 to 264/126/24.
+- The three positive regressions fail with the change reverted. The two
+  negative controls pass both with and without it.
+
+Python 352 still fails because that port expects the alias `'scxml'`
+instead of the processor URI. The host Event I/O mutant table is
+unchanged. SCION, the other language engines and the Docker VM were not
+run.
+
+**Tracking.** Engine checklist:
+[SCXML Event I/O metadata](../TODO-ENGINE-PY.md). Held-line context:
+[ERRATA-026](#errata-026--child-origin-is-absent-and-session-addressed-replies-cannot-resolve).
+[Regression tests](../../py/tests/test_untargeted_origin.py)
 
 ## How to add an entry
 

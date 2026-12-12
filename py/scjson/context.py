@@ -1009,11 +1009,14 @@ class DocumentContext(BaseModel):
                 origin=f"#_scxml_{self._session_id}", origintype=SCXML_PROCESSOR,
             ), delay_seconds)
             return
-        event_type = InternalEvent if target in ("#_internal", "_internal") else Event
+        internal = target in ("#_internal", "_internal")
+        # An external event from this session's SCXML processor, addressed to
+        # itself or untargeted, names this session as its origin (ERRATA-028).
+        event_type = InternalEvent if internal else Event
         event_obj = event_type(
             name=str(event_name), data=payload, send_id=send_id,
-            origin=target if self_target else None,
-            origintype=SCXML_PROCESSOR if self_target else None,
+            origin=None if internal else f"#_scxml_{self._session_id}",
+            origintype=None if internal else SCXML_PROCESSOR,
         )
         self._schedule_event(event_obj, delay_seconds)
 
