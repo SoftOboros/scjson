@@ -32,6 +32,7 @@ from __future__ import annotations
 import ast
 import re
 import textwrap
+from collections.abc import Collection
 from typing import List, Tuple
 
 
@@ -452,7 +453,10 @@ def normalize(expr: str) -> str:
     return _restore_logical_not(masked, strings, mode="eval")
 
 
-def normalize_script(script_body: str) -> str:
+_VAR_INITIALIZER = re.compile(r"(?m)(^|;)([ \t]*)var[ \t]+([A-Za-z][A-Za-z0-9_]*)[ \t]*(?==(?!=))")
+
+
+def normalize_script(script_body: str, *, datamodel_names: Collection[str] | None = None) -> str:
     """Normalize an admitted ECMAScript ``<script>`` body to Python statements.
 
     D-M1P6-2 admits only:
@@ -464,6 +468,8 @@ def normalize_script(script_body: str) -> str:
     ``"unsupported-ecmascript"``.
 
     :param script_body: Raw JS ``<script>`` text.
+    :param datamodel_names: When supplied by the interpreter, permit an
+        initialized ``var`` statement for an existing data location.
     :returns: Equivalent Python statement string.
     :raises ECMAScriptNormalizationError: For inadmissible script forms.
     """
@@ -485,4 +491,14 @@ def normalize_script(script_body: str) -> str:
     masked = _apply_token_substitutions(masked)
     masked = _coerce_string_concatenation(masked, strings)
     masked = _normalize_if_statements(masked)
+    if datamodel_names is not None:
+        def replace_initializer(match: re.Match[str]) -> str:
+            boundary, indent, name = match.groups()
+            if name == "In" or name not in datamodel_names:
+                raise ECMAScriptNormalizationError(
+                    f"ECMAScript var initializer requires an existing data location: {name}"
+                )
+            return boundary + indent + name + " "
+
+        masked = _VAR_INITIALIZER.sub(replace_initializer, masked)
     return _restore_logical_not(masked, strings, mode="exec")

@@ -287,3 +287,28 @@ fields apply. These are behavioral corrections to the Python reference.
   Docker VM.
 
 [ERRATA-023](concepts/ERRATA.md#errata-023--indented-entry-scripts-fail-to-write-the-first-free-array-index)
+
+## ECMAScript statements and invoked SCXML sessions
+
+- [x] Execute a simple initialized `var` statement for an existing visible
+  ECMAScript data location. Keep the bounded expression and dialect rules.
+  Original ECMAScript 303 MUST reach `pass` with `Var1 = 1`.
+- [x] Before selecting transitions for an event received from a real
+  SCXML child, run only that invocation's `<finalize>` in its owner's
+  scope with the real event. The id-specific completion has the same
+  rule. The compatibility completion alias and cancellation of a live
+  SCXML child MUST NOT synthesize a second finalize. Keep the existing
+  compatibility hooks for mock and unavailable children.
+- [x] Carry the child session location, processor, and invocation ID on
+  real child outputs. Resolve a reply addressed to a live direct child
+  by session location. Dispatch an addressed delayed reply at its due
+  time and retain cancellation by send ID. An invalid expression MUST
+  raise `error.execution`. An unavailable address MUST raise
+  `error.communication`.
+- [x] Verify the three original charts on Docker VM through separate XML
+  and saved SCJSON reads against settled SCION. Rerun the SoS controls and
+  retain the legacy unavailable-child stop-finalize trace.
+  See the [verification record](concepts/ERRATA.md#verification-for-errata-024-through-errata-026)
+  for the SCION re-export adapter and limits.
+
+[W3C executable content](https://www.w3.org/TR/scxml/#script) · [Finalize](https://www.w3.org/TR/scxml/#finalize) · [Session addressing](https://www.w3.org/TR/scxml/#SCXMLEventProcessor)

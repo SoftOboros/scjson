@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import deque
 from typing import Any, Deque, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Event(BaseModel):
@@ -47,6 +47,18 @@ class SessionCompletion(Event):
 
 class HostSend(Event):
     """Hold a send through the host Event I/O Processor; it leaves the session."""
+
+
+class InvocationEvent(Event):
+    """Carry a child notification in invocation delivery order."""
+
+    run_finalize: bool = Field(default=True, exclude=True)
+
+
+class SessionSend(Event):
+    """Hold a scheduled send addressed to a child session."""
+
+    target: str
 
 
 class EventQueue:
@@ -112,6 +124,17 @@ class EventQueue:
         self._internal = deque(event for event in self._internal if event.send_id != send_id)
         self._external = deque(event for event in self._external if event.send_id != send_id)
         return before != len(self._internal) + len(self._external)
+
+    def close_invocation(self, invokeid: str, *, canceled: bool) -> None:
+        """Drop canceled notifications and disarm finalizers on completed ones."""
+        retained = deque()
+        for event in self._external:
+            if isinstance(event, InvocationEvent) and event.invokeid == invokeid:
+                if canceled:
+                    continue
+                event.run_finalize = False
+            retained.append(event)
+        self._external = retained
 
     def __bool__(self) -> bool:
         """Return ``True`` if any events are queued."""

@@ -58,6 +58,9 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-021 | 🟢 | Invalid early Python initialization loses the execution error | 2026-11-24 | Python execution / data |
 | ERRATA-022 | 🟢 | Bare event descriptors miss dot-delimited descendants | 2026-11-24 | Python execution / transition selection |
 | ERRATA-023 | 🟢 | Indented ECMAScript entry scripts fail before an array can grow at its first free index | 2026-11-28 | Python execution / ECMAScript |
+| ERRATA-024 | 🟢 | Initialized ECMAScript var statement reaches Python unchanged | 2026-11-29 | Python execution / ECMAScript |
+| ERRATA-025 | 🟢 | Invoked child finalizer receives a synthetic completion before the real event | 2026-11-29 | Python execution / invoke |
+| ERRATA-026 | 🟢 | Child origin is absent and session-addressed replies cannot resolve | 2026-11-29 | Python execution / SCXML processor |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
@@ -75,7 +78,8 @@ ERRATA-027, each old number plus one:
 | 025 | 026 | Child origin is absent and session-addressed replies cannot resolve |
 | 026 | 027 | Python SCXML exports require an adapter for SCION |
 
-Rows 024 to 027 arrive with later merges of the held branches. ERRATA-021
+Rows 024 to 026 arrived with merge step 3; row 027 arrives with the
+last merge of the held branches. ERRATA-021
 widens ERRATA-019's strict-only scope: an invalid early Python initializer
 now queues `error.execution` in lax mode as well, using ERRATA-019's
 initialization error type re-based on the internal event (owner answer O2).
@@ -1242,6 +1246,79 @@ All 13 paired iState runtimes matched the original and the empty-array
 control through both loaders. The private wheel SHA-256 is
 `7c2f23694a9751fc5fbe882586a87b383233d2155b81f61386dcab44fd39b54b`.
 [Regression cases](../../py/tests/test_ecmascript_indexed_entry.py)
+
+## ERRATA-024 — Initialized ECMAScript var statement reaches Python unchanged
+
+Original Alex Z ECMAScript 303 reaches `fail` with `Var1 = 2` on the
+indexed oracle at `397de48` through both file loaders. The script
+normalizer retains JavaScript `var` in an assignment to an existing
+data location. Support the initialized single-binding form for an
+existing visible data location. The Python edition with no declared
+data model remains under the existing dialect policy.
+On Docker VM both original file routes reached `pass` with `Var1 = 1`.
+[Acceptance checklist](../TODO-ENGINE-PY.md#ecmascript-statements-and-invoked-scxml-sessions)
+
+## ERRATA-025 — Invoked child finalizer receives a synthetic completion before the real event
+
+Original Alex Z ECMAScript 233 emits `error.execution` on the indexed
+oracle at `397de48`. The completion callback supplies a synthetic
+`done.invoke` object before the parent handles `childToParent` with
+`aParam = 2`. Run the owning finalizer with the actual dequeued event
+before selection. Preserve the explicit mock and unavailable-child
+compatibility hooks used by existing charts.
+On Docker VM both original file routes selected the guarded
+`childToParent` transition with `aParam = 2` and `Var1 = 2`. The
+controls observed both child messages, then the real completion, with
+no second finalize on the compatibility alias. Live cancellation
+discarded pending output, and the unavailable-child hook remained active.
+[Acceptance checklist](../TODO-ENGINE-PY.md#ecmascript-statements-and-invoked-scxml-sessions)
+
+## ERRATA-026 — Child origin is absent and session-addressed replies cannot resolve
+
+Original Alex Z `testInvokeEventOrigin` times out on the indexed oracle
+at `397de48`. The `register` event has an invocation ID and processor
+without an origin. Adding the child session URI exposes the second
+failure, since the target parser tries it as an invocation ID. Stamp
+child outputs with the session location and resolve that address to a
+live direct child. Reject an invalid expression and an unavailable
+session at their respective error boundaries.
+On Docker VM both original file routes routed the reply to the child,
+observed one `done.invoke.ID_SUB`, and cleared the timeout. Controls
+observed delivery at 100 ms, no delivery at 99 ms, and cancellation by
+send ID. Invalid expressions and unavailable sessions raised
+`error.execution` and `error.communication`, respectively.
+[Acceptance checklist](../TODO-ENGINE-PY.md#ecmascript-statements-and-invoked-scxml-sessions)
+
+### Verification for ERRATA-024 through ERRATA-026
+
+Docker VM qualified source `6bde653944b7fc102a6cfb25bdcd0dd0bbe87ae0`
+from the Git source archive with SHA-256
+`71b82c84ea58a5a58f5e4ab02d4058fb21c7684b4cb936dd0fff01e91e804dad`.
+The indexed predecessor reproduced all six original chart and loader
+failures. The candidate passed all six, plus 23 focused upstream tests
+with no skips. The Windows host suite passed 1,019 tests and skipped nine.
+
+Settled SCION 5.0.4 passed the three original XML charts. SCION rejected
+the raw exports from saved SCJSON due to namespace parsing or
+processor aliases. The separately archived SCION adapter changed the
+prefix spelling to the default SCXML namespace and removed the
+exporter-added `type="scxml"` aliases. All three adapted exports matched
+the authored verdicts. Python read the unchanged saved SCJSON directly.
+
+Eight SoS replays covered the audio deadline and stop-finalize behavior,
+indexed entry data, and parallel active configuration on both loaders.
+The native SoS conformance runner passed seven vectors with 79 inputs
+and rejected a wrong boot golden. A same-source retry corrected the
+optional SoS comparator to compare archived configuration and data.
+The first attempt remains in the evidence packet.
+
+The final Docker VM evidence archive SHA-256 is
+`62595e49e90f84d35f19ac4a72f9bb7284e1cc2ff79ac9c88cb2180298265ecf`
+with 49 indexed outputs. Its independent qualification readback SHA-256 is
+`8ef0a5bc5bd7613d41ddc2b94075f881df5e59c59aaecd939bdb1b6cf7cf44e7`.
+The fixture containers retired and all 17 serving container snapshots
+matched. Deployment and publication remain on hold.
+[Regression tests](../../py/tests/test_child_event_semantics.py)
 
 ## How to add an entry
 

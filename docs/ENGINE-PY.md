@@ -217,14 +217,18 @@ preserves key [SCION](https://www.npmjs.com/package/scion)-compatible behaviors:
   macrostep in which the state is entered and remains active (entered-not-exited).
 - Parent↔Child event flow: Children can raise events to the parent with
   `<send target="#_parent">`; parents can target active children via
-  `#_child`/`#_invokedChild` or `#_<invokeId>`. When `autoforward="true"`,
-  external parent events are forwarded to active invocations.
-- Finalization: `<finalize>` runs in the invoking state's scope when the
-  invocation completes or is canceled; `_event` includes `name`, `data`, and
-  `invokeid` for id-specific done events. Done events are emitted as
-  `done.invoke.<id>` (id-specific) and `done.invoke` (generic) in a
-  deterministic order where observable; tests are tolerant across parallel
-  regions where ordering is implementation-defined.
+  `#_child`/`#_invokedChild`, `#_<invokeId>`, or the child session URI
+  exposed as `_event.origin`. Delayed sends to a child session URI use the
+  sender's clock and remain cancelable by send ID. When
+  `autoforward="true"`, external parent events are forwarded to active
+  invocations.
+- Finalization: A real child output or id-specific completion runs its
+  owning `<finalize>` before transition selection, with the actual event
+  visible in that owner's scope. Earlier child outputs precede completion.
+  The generic `done.invoke` compatibility alias has no finalizer. Live
+  child cancellation discards pending child notifications and runs no
+  finalizer. Mock and unavailable-child handlers retain the historical
+  finalize hooks.
 - Child machines: Nested SCXML/SCJSON invocations bubble their events back to
   the parent. Completion is detected via `done.state.<childRootId>`; the handler
   then emits `done.invoke` events to the parent queue.
