@@ -63,6 +63,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-026 | 🟢 | Child origin is absent and session-addressed replies cannot resolve | 2026-11-29 | Python execution / SCXML processor |
 | ERRATA-027 | 🟢 | Python SCXML exports require an adapter for SCION | 2026-11-29 | Python conversion / CONV-I |
 | ERRATA-028 | 🟢 | Untargeted SCXML sends carry no origin | 2026-12-12 | Python execution / SCXML processor |
+| ERRATA-029 | 🟢 | The model path raises on a body-less `<content>` in single-kind blocks | 2026-12-08 | Python execution / model loader |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
@@ -1439,6 +1440,61 @@ run.
 [SCXML Event I/O metadata](../TODO-ENGINE-PY.md). Held-line context:
 [ERRATA-026](#errata-026--child-origin-is-absent-and-session-addressed-replies-cannot-resolve).
 [Regression tests](../../py/tests/test_untargeted_origin.py)
+
+## ERRATA-029 — The model path raises on a body-less `<content>` in single-kind blocks
+
+**Symptom.** At `665685c`, take a chart whose `<send>` has a `<content>`
+with no body (`<content expr="..."/>` or `<content/>`, host send or not).
+Loaded through `DocumentContext.from_doc` with a pydantic `Scxml`, it
+raises `TypeError: 'NoneType' object is not iterable`. For `<onentry>`
+this happens in `from_doc`; for a transition, on its first event. It
+happens whenever an executable block on the way down to that send has
+direct children all of one kind. Of 40 block shapes in both placements,
+17 raise (34 of 80 rows): for example the send alone, two sends,
+`<if>` holding the send, `<raise/>` beside `<if>` holding the send, and
+`<foreach>` holding the send. The XML path
+(`DocumentContext.from_xml_string`) runs every shape.
+
+**Root cause.** The converter writes `execution_order` only for blocks
+whose children mix kinds. For a block without it, the model path recovers
+the child order by dumping the pydantic block, nested blocks included,
+and rebuilding a dataclass for serialization
+(`py/scjson/context.py:733-734` in `_build_action_sequence`, `:1240-1241`
+in `_split_if_branches`). The body-less `<content>` dumps `content: None`,
+and `SCXMLDocumentHandler._to_dataclass` iterates a list-typed field
+without a `None` check (`py/scjson/SCXMLDocumentHandler.py:278-280`).
+
+**Downstream impact.** Callers that build pydantic models and use
+`from_doc` failed on these charts. That includes softoboros, whose probe
+works around it with `content_loadable`. Punch list row N6.
+
+**Fix prescription.** Dump with `exclude_none=True` at both rebuild
+sites. The rebuilt dataclass only supplies the order of child elements;
+the engine still runs the original pydantic items. No element field of
+the generated dataclasses has a non-`None` scalar default, and list fields
+default to empty, so leaving out `None` fields cannot add or remove a
+child element. The order is therefore unchanged for every block that
+worked before. `_to_dataclass` and the converter are not changed. Markup
+inside `<content>` still loads with extra keys on the model path (punch
+list N10); that comes from `_materialize_content_value`, which this fix
+does not touch.
+
+**Verification.** On the Windows host, Python only, against `665685c`:
+- All 80 shape rows now run on the model path, and each gives the same
+  final configuration, data and host outbox as the XML path. The 46 rows
+  that worked before are unchanged.
+- Each of the 34 rows that raised is a regression id. All 34 fail with
+  the fix reverted; reverting only the `<if>` site fails 14 of them.
+- The unit suite went from 1078 passed, 1 failed, 2 skipped to 1158/1/2;
+  the only additions are the 80 new ids, and the one failure is the
+  unchanged Swift fixture case.
+- 0 W3C charts moved under either clock (stepped 277/116/21, probe
+  264/126/24). The host Event I/O mutant table is unchanged.
+
+Other language engines and the Docker VM were not run.
+
+**Tracking.** Punch list N6 (softoboros `SCJSON-PUNCH-LIST.md`).
+[Regression tests](../../py/tests/test_content_model_path.py)
 
 ## How to add an entry
 

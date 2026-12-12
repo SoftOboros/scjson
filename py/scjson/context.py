@@ -730,7 +730,11 @@ class DocumentContext(BaseModel):
                 cls = getattr(dataclasses_module, type(container).__name__)
             except AttributeError:
                 return []
-            data = container.model_dump(mode="python")
+            # Read only the child order from a rebuilt dataclass. Leave out None
+            # fields: a body-less <content> dumps ``content: None``, which the
+            # rebuild cannot iterate (ERRATA-029). No element field has a
+            # non-None default, so the child elements are unchanged.
+            data = container.model_dump(mode="python", exclude_none=True)
             dataclass_obj = _ACTION_SERIALIZER._to_dataclass(cls, data)
         else:
             return []
@@ -1237,7 +1241,7 @@ class DocumentContext(BaseModel):
                 cls = getattr(dataclasses_module, type(block).__name__)
             except AttributeError:
                 return []
-            data = block.model_dump(mode="python")
+            data = block.model_dump(mode="python", exclude_none=True)  # ERRATA-029
             dataclass_obj = _ACTION_SERIALIZER._to_dataclass(cls, data)
             try:
                 xml_str = _ACTION_SERIALIZER.to_string(dataclass_obj)
