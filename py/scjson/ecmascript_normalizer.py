@@ -470,6 +470,9 @@ def normalize_script(script_body: str) -> str:
     cleaned = _strip_comments(script_body)
 
     masked, strings = _extract_strings(cleaned)
+    # XML CDATA indentation is presentation whitespace. Remove the common
+    # margin before constructing Python blocks, with string literals masked.
+    masked = textwrap.dedent(masked)
     for pattern, description in _INADMISSIBLE_PATTERNS:
         if pattern.search(masked):
             raise ECMAScriptNormalizationError(

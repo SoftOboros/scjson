@@ -273,3 +273,14 @@ fields apply. These are behavioral corrections to the Python reference.
   candidate successes, with independent observations from generated software.
 
 [W3C SCXML](https://www.w3.org/TR/scxml/) · [Errata register](concepts/ERRATA.md)
+
+## Indented ECMAScript entry scripts
+
+- [x] Remove common CDATA indentation before lowering or executing an
+  inline ECMAScript script. Keep string literals unchanged.
+- [x] Allow a numeric list assignment at the first free index. Verify
+  the empty list, first write, and replacement through both file loaders.
+- [x] Record the original SoS chart and generated target readback from
+  Docker VM.
+
+[ERRATA-023](concepts/ERRATA.md#errata-023--indented-entry-scripts-fail-to-write-the-first-free-array-index)

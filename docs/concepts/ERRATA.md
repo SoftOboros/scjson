@@ -57,6 +57,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-020 | 🟢 | Internal raises compete with ready external sends and repeated send IDs survive cancellation | 2026-11-24 | Python execution / timers |
 | ERRATA-021 | 🟢 | Invalid early Python initialization loses the execution error | 2026-11-24 | Python execution / data |
 | ERRATA-022 | 🟢 | Bare event descriptors miss dot-delimited descendants | 2026-11-24 | Python execution / transition selection |
+| ERRATA-023 | 🟢 | Indented ECMAScript entry scripts fail before an array can grow at its first free index | 2026-11-28 | Python execution / ECMAScript |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
@@ -74,7 +75,7 @@ ERRATA-027, each old number plus one:
 | 025 | 026 | Child origin is absent and session-addressed replies cannot resolve |
 | 026 | 027 | Python SCXML exports require an adapter for SCION |
 
-Rows 023 to 027 arrive with later merges of the held branches. ERRATA-021
+Rows 024 to 027 arrive with later merges of the held branches. ERRATA-021
 widens ERRATA-019's strict-only scope: an invalid early Python initializer
 now queues `error.execution` in lax mode as well, using ERRATA-019's
 initialization error type re-based on the internal event (owner answer O2).
@@ -1223,6 +1224,23 @@ wrong clock golden. SCION independently reproduced the original ECMAScript
 on the separate trailing-period descriptor probe, as recorded in the
 engine guide.
 [Acceptance checklist](../TODO-ENGINE-PY.md#published-043-timer-and-initialization-oracle-corrections)
+
+## ERRATA-023 — Indented entry scripts fail to write the first free array index
+
+The SoS `discharged_bounds_chart.scxml` original produced `error.execution`
+at both entries on the 0.4.3-derived oracle. Its CDATA layout reached
+Python's parser with an indented top-level statement. Even with the
+indent removed, Python list assignment at index zero on `[]` fails.
+The shared ECMAScript normalizer removes the CDATA margin with strings
+masked. The execution adapter appends at the first free numeric index
+and keeps in-range updates in the same array. Sparse array creation
+remains outside this correction. On Docker VM, both file loaders used
+source `397de48` and preserved `[1]` at startup, `[2]` after the first
+`next`, and `[2]` after the repeated event, with no execution errors.
+All 13 paired iState runtimes matched the original and the empty-array
+control through both loaders. The private wheel SHA-256 is
+`7c2f23694a9751fc5fbe882586a87b383233d2155b81f61386dcab44fd39b54b`.
+[Regression cases](../../py/tests/test_ecmascript_indexed_entry.py)
 
 ## How to add an entry
 

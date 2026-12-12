@@ -1584,7 +1584,7 @@ def _lower_script(
     for attr in ("value", "content", "_value"):
         text = _script_text(getattr(script, attr, None))
         if text and text.strip():
-            body_text = text.strip()
+            body_text = text
             break
 
     # If the machine is in ECMAScript mode and we have body text, attempt
@@ -1606,7 +1606,7 @@ def _lower_script(
             message = "script body contains unadmitted ECMAScript forms"
         else:
             try:
-                tree = ast.parse(body_text)
+                tree = ast.parse(body_text.strip())
             except SyntaxError:
                 pass  # An opaque Python script is already a capability.
             else:
