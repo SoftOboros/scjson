@@ -158,6 +158,57 @@ def test_keep_empty_never_writes_a_string_for_an_absent_delay(family):
     assert "delay" not in xml_send(converter.json_to_xml(json.dumps(raw))).attrib
 
 
+# The absent-delay rule wherever a send can sit and however it is named. Each
+# body is the content of state ``a`` with one send without ``delay``.
+# ``<finalize>`` is not listed: SCXML forbids ``<send>`` there.
+PLACEMENTS = {
+    "transition": '<transition event="go" target="a"><send event="e"/></transition>',
+    "onexit": '<onexit><send event="e"/></onexit>',
+    "if": '<onentry><if cond="true"><send event="e"/></if></onentry>',
+    "foreach": '<onentry><foreach array="[1]" item="x"><send event="e"/></foreach></onentry>',
+    "eventexpr": "<onentry><send eventexpr=\"'e'\"/></onentry>",
+}
+placement = pytest.mark.parametrize("body", list(PLACEMENTS.values()), ids=list(PLACEMENTS))
+
+
+def all_sends(node) -> list:
+    """Return every ``send`` object in a converted document, at any depth."""
+    if isinstance(node, list):
+        return [s for item in node for s in all_sends(item)]
+    if not isinstance(node, dict):
+        return []
+    found = []
+    for key, value in node.items():
+        if key == "send":
+            found.extend(value if isinstance(value, list) else [value])
+        found.extend(all_sends(value))
+    return found
+
+
+def body_chart(body: str) -> str:
+    """Return a one-state chart whose state ``a`` holds ``body``."""
+    return ('<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" '
+            f'initial="a"><state id="a">{body}</state></scxml>')
+
+
+@placement
+@family
+def test_absent_delay_gets_no_key_wherever_the_send_sits(body, family):
+    """Default output writes no ``delay`` key for any send position (CONV-J-1)."""
+    sends = all_sends(json.loads(CONVERTERS[family].xml_to_json(body_chart(body))))
+    assert len(sends) == 1
+    assert "delay" not in sends[0]
+
+
+@placement
+@family
+def test_absent_delay_is_null_with_keep_empty_wherever_the_send_sits(body, family):
+    """Keep-empty output writes ``null``, never a string, for any position (CONV-J-1)."""
+    sends = all_sends(json.loads(KEEP_EMPTY[family].xml_to_json(body_chart(body))))
+    assert len(sends) == 1
+    assert sends[0].get("delay") is None
+
+
 # Models and schema
 
 

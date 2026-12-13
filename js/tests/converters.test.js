@@ -190,6 +190,45 @@ describe('CONV-J send delay', () => {
     const [send] = exportedSends(docWithSend(() => {}));
     expect(send).not.toHaveProperty('delay');
   });
+
+  /**
+   * The absent-delay rule wherever a send can sit and however it is named
+   * (CONV-J-1). Each body is the content of state ``a`` and holds one send
+   * without ``delay``. ``<finalize>`` is not listed: SCXML forbids ``<send>``
+   * there and the schema rejects it (the conversion reports ``valid: false``).
+   */
+  const PLACEMENTS = [
+    ['in a transition', '<transition event="go" target="a"><send event="e"/></transition>'],
+    ['in onexit', '<onexit><send event="e"/></onexit>'],
+    ['in an if body', '<onentry><if cond="true"><send event="e"/></if></onentry>'],
+    ['in a foreach body', '<onentry><foreach array="[1]" item="x"><send event="e"/></foreach></onentry>'],
+    ['named by eventexpr, no event', `<onentry><send eventexpr="'e'"/></onentry>`],
+  ];
+
+  /** Convert a one-state chart with ``body`` and return every send object. */
+  const sendsOf = (body, omitEmpty) => {
+    const doc = toJson(`<scxml ${NS} version="1.0" initial="a"><state id="a">${body}</state></scxml>`, omitEmpty);
+    const found = [];
+    const walk = node => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'send') (Array.isArray(v) ? v : [v]).forEach(s => found.push(s));
+        walk(v);
+      }
+    };
+    walk(doc);
+    expect(found).toHaveLength(1);
+    return found;
+  };
+
+  test.each(PLACEMENTS)('send %s: default output writes no delay key', (_, body) => {
+    expect(sendsOf(body, true)[0]).not.toHaveProperty('delay');
+  });
+
+  test.each(PLACEMENTS)('send %s: keep-empty output writes null', (_, body) => {
+    expect(sendsOf(body, false)[0].delay).toBeNull();
+  });
 });
 
 /**
