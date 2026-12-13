@@ -1071,7 +1071,7 @@ pub struct SendProps {
     #[serde(default)]
     pub idlocation: Option<String>,
     #[serde(default)]
-    pub delay: String,
+    pub delay: Option<String>,
     #[serde(default)]
     pub delayexpr: Option<String>,
     #[serde(default)]
@@ -1096,7 +1096,7 @@ impl Default for SendProps {
             typeexpr: Option::<String>::default(),
             id: Option::<String>::default(),
             idlocation: Option::<String>::default(),
-            delay: String::default(),
+            delay: Option::<String>::default(),
             delayexpr: Option::<String>::default(),
             namelist: Option::<String>::default(),
             other_attributes: Map::<String, Value>::default(),

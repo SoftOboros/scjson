@@ -784,7 +784,7 @@ export interface SendProps {
     typeexpr: string | null;
     id: string | null;
     idlocation: string | null;
-    delay: string;
+    delay: string | null;
     delayexpr: string | null;
     namelist: string | null;
     otherAttributes: Record<string, object>;
@@ -804,7 +804,7 @@ export const defaultSend = (): SendProps => ({
     typeexpr: null,
     id: null,
     idlocation: null,
-    delay: "0s",
+    delay: null,
     delayexpr: null,
     namelist: null,
     otherAttributes: {},
