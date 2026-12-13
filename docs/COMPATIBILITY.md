@@ -44,7 +44,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 
 | Language | Unit | CONV-J status | Verified where |
 |---|---|---|---|
-| Python | converter, models, schema, XSD patch step | pending (registered INV-6 exception) | — |
+| Python | converter, models, schema, XSD patch step | landed, verified | this repository's Windows checkout (`py/tests/test_send_delay.py`) |
 | JavaScript | converter, TypeScript binding | pending (registered INV-6 exception) | — |
 | Ruby | converter, binding | pending (registered INV-6 exception) | — |
 | Rust | converter, binding (both copies) | pending (registered INV-6 exception) | — |

@@ -1726,9 +1726,16 @@
                     "title": "Idlocation"
                 },
                 "delay": {
-                    "default": "0s",
-                    "title": "Delay",
-                    "type": "string"
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Delay"
                 },
                 "delayexpr": {
                     "anyOf": [

@@ -28,6 +28,8 @@ wget --directory-prefix=../xsd https://www.w3.org/2011/04/SCXML/scxml-strict.xsd
 wget --directory-prefix=../xsd https://www.w3.org/2011/04/SCXML/scxml.xsd
 # Apply the ratified XML marker cardinality to the downloaded legacy schemas.
 python patch_execution_order.py --xsd
+# CONV-J-8: recorded deviation, remove the W3C delay default (send only).
+python patch_send_delay.py --xsd
 # Generate pydantic model
 xsdata generate \
         --output pydantic  \

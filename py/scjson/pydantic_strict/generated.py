@@ -433,8 +433,8 @@ class ScxmlSendType(ScxmlModel):
     typeexpr: Optional[str] = field(default=None, metadata={"type": "Attribute"})
     id: Optional[str] = field(default=None, metadata={"type": "Attribute"})
     idlocation: Optional[str] = field(default=None, metadata={"type": "Attribute"})
-    delay: str = field(
-        default="0s",
+    delay: Optional[str] = field(
+        default=None,
         metadata={"type": "Attribute", "pattern": "\\d*(\\.\\d+)?(ms|s|m|h|d)"},
     )
     delayexpr: Optional[str] = field(default=None, metadata={"type": "Attribute"})

@@ -50,7 +50,7 @@
 		<xsd:attribute name="typeexpr" type="ValueLang.datatype"/>
 		<xsd:attribute name="id" type="xsd:ID"/>
 		<xsd:attribute name="idlocation" type="LocLang.datatype"/>
-		<xsd:attribute name="delay" type="Duration.datatype" default="0s"/>
+		<xsd:attribute name="delay" type="Duration.datatype"/> <!-- scjson CONV-J-8: W3C default="0s" removed -->
 		<xsd:attribute name="delayexpr" type="ValueLang.datatype"/>
 		<xsd:attribute name="namelist" type="xsd:string"/>
 		<xsd:attributeGroup ref="scxml.extra.attribs"/>

@@ -613,8 +613,8 @@ class ScxmlSendType:
             "type": "Attribute",
         },
     )
-    delay: str = field(
-        default="0s",
+    delay: Optional[str] = field(
+        default=None,
         metadata={
             "type": "Attribute",
             "pattern": r"\d*(\.\d+)?(ms|s|m|h|d)",
