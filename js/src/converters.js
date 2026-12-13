@@ -621,9 +621,11 @@ function fixOtherAttributes(value) {
 /**
  * Apply default values for send elements.
  *
- * The SCXML specification defines ``type="scxml"`` and ``delay="0s"``
- * as defaults. This mirrors the behaviour of the Python converter so
- * round-trip conversions remain consistent.
+ * Fills ``type_value="scxml"`` (the SCXML default) when absent. ``delay`` is
+ * not filled: per CONV-J (docs/concepts/SCJSON-CONV-00-CONCEPTS.md, CONV-J-1)
+ * it is optional, a string or null, default null, and an absent delay stays
+ * absent; engines read it as zero (CONV-J-6). This mirrors the Python
+ * converter. Also normalises send content and recurses into children.
  *
  * @param {object|Array} value - Parsed object to adjust in place.
  */
@@ -638,9 +640,6 @@ function fixSendDefaults(value) {
       arr.forEach(s => {
         if (s.type_value === undefined) {
           s.type_value = 'scxml';
-        }
-        if (s.delay === undefined) {
-          s.delay = '0s';
         }
         fixSendContent(s);
         fixSendDefaults(s);

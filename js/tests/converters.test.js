@@ -72,7 +72,8 @@ test('initial attributes map to correct keys', () => {
 });
 
 /**
- * Ensure default attributes for assign and send are present.
+ * Ensure the assign and send defaults that remain are present. A send without
+ * ``delay`` gets no ``delay`` key (CONV-J-1); ``type_value`` is CONV-J-7's item.
  */
 test('assign and send defaults are applied', () => {
   const xml =
@@ -83,7 +84,112 @@ test('assign and send defaults are applied', () => {
   const entry = obj.state[0].onentry[0];
   expect(entry.assign[0].type_value).toBe('replacechildren');
   expect(entry.send[0].type_value).toBe('scxml');
-  expect(entry.send[0].delay).toBe('0s');
+  expect(entry.send[0]).not.toHaveProperty('delay');
+});
+
+/**
+ * CONV-J acceptance cases for ``send.delay`` (docs/concepts/SCJSON-CONV-00-CONCEPTS.md,
+ * CONV-J-1 to CONV-J-3). ``delay`` is optional, a string or null, default null; null
+ * means absent. The cases marked "control" pass with or without the converter
+ * change: they guard explicit values and the schema-driven export path.
+ */
+describe('CONV-J send delay', () => {
+  const { XMLParser } = require('fast-xml-parser');
+  const NS = 'xmlns="http://www.w3.org/2005/07/scxml"';
+
+  /** Wrap one send in a minimal chart. */
+  const chart = send =>
+    `<scxml ${NS} version="1.0" initial="a"><state id="a"><onentry>${send}</onentry></state></scxml>`;
+
+  /** Convert SCXML to SCJSON and return the parsed document, asserting validity. */
+  const toJson = (xml, omitEmpty = true) => {
+    const { result, valid } = xmlToJson(xml, omitEmpty);
+    expect(valid).toBe(true);
+    return JSON.parse(result);
+  };
+
+  /** The first send of the chart built by ``chart``. */
+  const firstSend = doc => doc.state[0].onentry[0].send[0];
+
+  /** Export SCJSON to SCXML and return the attributes of every ``<send>``. */
+  const exportedSends = doc => {
+    const { result, valid } = jsonToXml(JSON.stringify(doc));
+    expect(valid).toBe(true);
+    const tree = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' }).parse(result);
+    const found = [];
+    const walk = node => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'send') (Array.isArray(v) ? v : [v]).forEach(s => found.push(s));
+        walk(v);
+      }
+    };
+    walk(tree);
+    return found;
+  };
+
+  /** A valid SCJSON document with one send whose delay is set by ``mutate``. */
+  const docWithSend = mutate => {
+    const doc = toJson(chart('<send event="e" delay="1s"/>'));
+    const send = firstSend(doc);
+    delete send.delay;
+    mutate(send);
+    return doc;
+  };
+
+  test('no delay: default output writes no key (CONV-J-1)', () => {
+    expect(firstSend(toJson(chart('<send event="e"/>')))).not.toHaveProperty('delay');
+  });
+
+  test('no delay: keep-empty output writes null, never a string (CONV-J-1)', () => {
+    expect(firstSend(toJson(chart('<send event="e"/>'), false)).delay).toBeNull();
+  });
+
+  test('control: explicit delay "0s" is kept (CONV-J-2)', () => {
+    expect(firstSend(toJson(chart('<send event="e" delay="0s"/>'))).delay).toBe('0s');
+  });
+
+  test('control: explicit delay "5s" is kept (CONV-J-2)', () => {
+    expect(firstSend(toJson(chart('<send event="e" delay="5s"/>'))).delay).toBe('5s');
+  });
+
+  test('delayexpr only: no delay key, delayexpr kept', () => {
+    const send = firstSend(toJson(chart(`<send event="e" delayexpr="'3s'"/>`)));
+    expect(send).not.toHaveProperty('delay');
+    expect(send.delayexpr).toBe("'3s'");
+  });
+
+  test.each(['_internal', '#_internal'])('internal target %s: no delay key', target => {
+    const send = firstSend(toJson(chart(`<send event="e" target="${target}"/>`)));
+    expect(send.target).toBe(target);
+    expect(send).not.toHaveProperty('delay');
+  });
+
+  test('round trip of a send without delay writes no delay attribute (CONV-J-3)', () => {
+    const [send] = exportedSends(toJson(chart('<send event="e"/>')));
+    expect(send).not.toHaveProperty('delay');
+  });
+
+  test('round trip of keep-empty output writes no delay attribute (CONV-J-3)', () => {
+    const [send] = exportedSends(toJson(chart('<send event="e"/>'), false));
+    expect(send).not.toHaveProperty('delay');
+  });
+
+  test('control: round trip of delay="0s" writes delay="0s" (CONV-J-2, CONV-J-3)', () => {
+    const [send] = exportedSends(toJson(chart('<send event="e" delay="0s"/>')));
+    expect(send.delay).toBe('0s');
+  });
+
+  test('control: JSON delay null exports no attribute (CONV-J-3)', () => {
+    const [send] = exportedSends(docWithSend(s => { s.delay = null; }));
+    expect(send).not.toHaveProperty('delay');
+  });
+
+  test('control: JSON without a delay key exports no attribute (CONV-J-3)', () => {
+    const [send] = exportedSends(docWithSend(() => {}));
+    expect(send).not.toHaveProperty('delay');
+  });
 });
 
 /**
