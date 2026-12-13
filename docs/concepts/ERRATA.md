@@ -64,7 +64,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-027 | 🟢 | Python SCXML exports require an adapter for SCION | 2026-11-29 | Python conversion / CONV-I |
 | ERRATA-028 | 🟢 | Untargeted SCXML sends carry no origin | 2026-12-12 | Python execution / SCXML processor |
 | ERRATA-029 | 🟢 | The model path raises on a body-less `<content>` in single-kind blocks | 2026-12-08 | Python execution / model loader |
-| ERRATA-030 | ⚪ | The Python SCXML export adds a default delay to every send | 2026-12-12 | CONV-J (`SCJSON-CONV-00-CONCEPTS.md`) |
+| ERRATA-030 | 🟡 | The Python SCXML export adds a default delay to every send | 2026-12-12 | CONV-J (`SCJSON-CONV-00-CONCEPTS.md`) |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its

@@ -16,6 +16,19 @@ text (``docs/COMPATIBILITY.md``, "Recorded deviation from the W3C schema
 text") and changes nothing but the ``delay`` attribute of ``send``.
 
 Usage: ``python patch_send_delay.py --xsd``
+
+The step is not atomic across the two files. ``main`` patches
+``scxml-module-external.xsd`` first and ``scxml-external-strict.xsd`` second,
+each with its own write. If the second file raises (no original, or more
+than one), the first file stays patched and the second is unchanged, and
+``gen_models.sh`` stops there. A rerun recovers once the cause is fixed: the
+patched file is detected and left alone (``patch_xsd`` returns ``False``),
+and the other file is patched. A file holding a mixed state (the original
+beside a patched line, two patched lines, or the patched attribute without
+its comment) raises on every rerun. Restore that file, from git for the
+checked-in copies or from www.w3.org for a fresh download, and run again.
+Each write is a plain ``write_text``, not a write-and-rename, so an I/O error
+during a write can also leave a partial file. Restore it the same way.
 """
 
 from pathlib import Path

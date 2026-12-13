@@ -33,6 +33,11 @@ Status tiers:
 | C# | Beta | CLI stabilised; parity audit in progress. |
 | Lua | Experimental | Minimal subset converter. |
 
+PPTX import and export have their own conformance matrix. All nine maintained
+implementations have local exchange and copied-fragment evidence. Installed
+distribution packages and release publication remain open.
+[PPTX language qualification](concepts/SCJSON-PPTX-03-CONCEPTS.md#3-language-qualification)
+
 ## Send delay (CONV-J)
 
 Since CONV-J, canonical SCJSON omits `delay` from a `send` that has no
@@ -45,7 +50,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Language | Unit | CONV-J status | Verified where |
 |---|---|---|---|
 | Python | converter, models, schema, XSD patch step | landed, verified | this repository's Windows checkout (`py/tests/test_send_delay.py`) |
-| JavaScript | converter, TypeScript binding | pending (registered INV-6 exception) | — |
+| JavaScript | converter, TypeScript binding | pending (registered INV-6 exception). Known gap, closed in step 4: the tracked `js/types/scjsonProps.d.ts:614` still declares `delay: string;`. No command regenerates it: the block that rendered it from `scjson_props.ts.jinja2` is commented out (`py/scjson/cli.py:259-262`), and it wrote relative to `--output`. The package's published types are `dist/scjsonProps.d.ts`, which `npm run build` (`tsc`, `declaration: true`) emits from the regenerated `js/src/scjsonProps.ts` | — |
 | Ruby | converter, binding | pending (registered INV-6 exception) | — |
 | Rust | converter, binding (both copies) | pending (registered INV-6 exception) | — |
 | Go | converter | pending (registered INV-6 exception) | — |
@@ -73,11 +78,6 @@ schema's own assertions reject a `send` that has `delayexpr` or
 `target="_internal"` and no `delay`, because the default is applied before
 the assertions run. The only other scjson change to the W3C XSDs is the
 `elseif` cardinality (`patch_execution_order.py --xsd`).
-
-PPTX import and export have their own conformance matrix. All nine maintained
-implementations have local exchange and copied-fragment evidence. Installed
-distribution packages and release publication remain open.
-[PPTX language qualification](concepts/SCJSON-PPTX-03-CONCEPTS.md#3-language-qualification)
 
 ## Test Harness
 
