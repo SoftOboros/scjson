@@ -52,7 +52,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Python | converter, models, schema, XSD patch step | landed, verified | this repository's Windows checkout (`py/tests/test_send_delay.py`) |
 | JavaScript | converter, TypeScript binding | landed, verified: `fixSendDefaults` (`js/src/converters.js`) no longer inserts `"0s"`; the published types (`dist/scjsonProps.d.ts`, emitted by `npm run build` from `js/src/scjsonProps.ts`) declare `delay: string \| null`. `uber_test.py --language javascript` reports no `delay` difference (460 tutorial charts, 3 `tests/conv_corpus` charts). Known gap, kept: the tracked legacy `js/types/scjsonProps.d.ts:614` still declares `delay: string;`. Nothing in `js/` references it, and no command regenerates it: the block that rendered it from `scjson_props.ts.jinja2` is commented out (`py/scjson/cli.py:259-262`). Regenerating or removing it is left as a decision | this repository's Windows checkout (`js/tests/converters.test.js`, Jest; `uber_test.py --language javascript`) |
 | Ruby | converter, binding | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Ruby tests, both parity corpora and independent raw checks |
-| Rust | converter, binding (both copies) | pending (registered INV-6 exception) | — |
+| Rust | converter, binding (both copies) | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Rust tests, both parity corpora and independent raw checks |
 | Go | converter | pending (registered INV-6 exception) | — |
 | Java | converter | pending (registered INV-6 exception) | — |
 | C# | converter | pending (registered INV-6 exception) | — |

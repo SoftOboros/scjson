@@ -405,8 +405,6 @@ fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value
     if elem.name == "send" {
         map.entry("type_value".to_string())
             .or_insert_with(|| Value::String("scxml".into()));
-        map.entry("delay".to_string())
-            .or_insert_with(|| Value::String("0s".into()));
     }
     if elem.name == "invoke" {
         map.entry("type_value".to_string())

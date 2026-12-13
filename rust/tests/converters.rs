@@ -220,6 +220,56 @@ fn invoke_nested_scxml() {
     assert_eq!(rt, obj);
 }
 
+// CONV-J: key membership matters because Value indexing maps missing keys to null.
+#[test]
+fn send_delay_matrix() {
+    for (attr, expected) in [
+        ("event='e'", None),
+        ("eventexpr='name'", None),
+        ("event='e' delayexpr='timer'", None),
+        ("event='e' target='_internal'", None),
+        ("event='e' target='#_internal'", None),
+        ("event='e' delay='0s'", Some("0s")),
+        ("event='e' delay='2s'", Some("2s")),
+        ("event='e' delay='500ms'", Some("500ms")),
+        ("event='e' delay=''", Some("")),
+        ("event='e' delay='  '", Some("  ")),
+    ] {
+        let xml = format!("<scxml xmlns='{SCXML_NS}'><state id='s'><transition event='go'><send {attr}/></transition></state></scxml>");
+        for omit in [true, false] {
+            let wire: Value = serde_json::from_str(&xml_to_json(&xml, omit).unwrap()).unwrap();
+            let send = &wire["state"][0]["transition"][0]["send"][0];
+            assert!(send.is_object());
+            if omit || expected.is_some() {
+                assert_eq!(send.get("delay"), expected.map(Value::from).as_ref(), "{attr}");
+            } else {
+                assert!(send.get("delay").is_none_or(Value::is_null));
+            }
+            let out = json_to_xml(&wire.to_string()).unwrap();
+            let root = Element::parse(out.as_bytes()).unwrap();
+            let node = root.get_child("state").unwrap().get_child("transition").unwrap()
+                .get_child("send").unwrap();
+            assert_eq!(node.attributes.get("delay").map(String::as_str), expected);
+        }
+    }
+}
+
+#[test]
+fn send_delay_null_and_missing_in_binding_and_export() {
+    use scjson::scjson_props::SendProps;
+    for raw in [r#"{"event":"e"}"#, r#"{"event":"e","delay":null}"#] {
+        let props: SendProps = serde_json::from_str(raw).unwrap();
+        assert_eq!(props.delay, None);
+        assert!(serde_json::to_value(props).unwrap()["delay"].is_null());
+        let wire = format!(r#"{{"state":[{{"onentry":[{{"send":[{raw}]}}]}}]}}"#);
+        let xml = json_to_xml(&wire).unwrap();
+        assert!(xml.contains("<send "));
+        assert!(!xml.contains("delay="));
+    }
+    let explicit: SendProps = serde_json::from_str(r#"{"delay":"0s"}"#).unwrap();
+    assert_eq!(explicit.delay.as_deref(), Some("0s"));
+}
+
 #[test]
 fn assign_send_defaults() {
     let xml = "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\"><state id=\"s\"><onentry><assign location=\"foo\" expr=\"1\"/><send event=\"e\"/></onentry></state></scxml>";
@@ -227,7 +277,7 @@ fn assign_send_defaults() {
     let entry = &obj["state"][0]["onentry"][0];
     assert_eq!(entry["assign"][0]["type_value"], "replacechildren");
     assert_eq!(entry["send"][0]["type_value"], "scxml");
-    assert_eq!(entry["send"][0]["delay"], "0s");
+    assert!(entry["send"][0].get("delay").is_none());
     let rt = round_trip(xml);
     assert_eq!(rt, obj);
 }
