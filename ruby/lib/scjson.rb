@@ -339,7 +339,6 @@ module Scjson
     end
     if local == 'send'
       map['type_value'] ||= 'scxml'
-      map['delay'] ||= '0s'
     end
     if local == 'invoke'
       map['type_value'] ||= 'scxml'
@@ -452,7 +451,7 @@ module Scjson
   end
   private_class_method :collapse_whitespace
 
-  PRESERVE_EMPTY_KEYS = %w[expr cond event target id name label text].freeze
+  PRESERVE_EMPTY_KEYS = %w[expr cond event target delay id name label text].freeze
 
   ALWAYS_KEEP_KEYS = (%w[onentry onexit] + ChildOrder::FIELDS + ChildOrder::STRUCTURAL +
     ChildOrder::ACTIONS.map { |kind| ChildOrder::ACTION_FIELDS.fetch(kind, kind) }).freeze
