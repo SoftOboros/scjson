@@ -162,17 +162,28 @@ def test_reply_through_origintype_and_origin_reaches_this_session():
 
 
 def test_negative_control_invocation_completion_keeps_its_origin():
-    """Negative control: ``done.invoke.<id>`` keeps the child location; ``done.invoke`` stays without origin."""
+    """Negative control: ``done.invoke.<id>`` keeps the child location; ``done.invoke`` stays without origin.
+
+    The child reports its own ``_sessionid`` in a message, so the expected
+    location does not come from the origin stamping under test.
+    """
     ctx = _run(HEAD + """
       <state id="s0">
         <invoke id="ch" type="scxml"><content>
-          <scxml xmlns="http://www.w3.org/2005/07/scxml" datamodel="ecmascript" initial="f"><final id="f"/></scxml>
+          <scxml xmlns="http://www.w3.org/2005/07/scxml" datamodel="ecmascript" initial="c">
+            <state id="c">
+              <onentry><send event="hello" target="#_parent"><param name="sid" expr="_sessionid"/></send></onentry>
+              <transition target="f"/>
+            </state>
+            <final id="f"/>
+          </scxml>
         </content></invoke>
         <transition event="done.invoke.ch" target="pass"/>
       </state><final id="pass"/></scxml>""")
     assert "pass" in ctx.configuration
+    child = "#_scxml_" + _observed(ctx, "hello").data["sid"]
+    assert child != _location(ctx)
     completion = _observed(ctx, "done.invoke.ch")
-    assert completion.origin.startswith("#_scxml_") and completion.origin != _location(ctx)
-    assert (completion.origintype, completion.invokeid) == (SCXML_PROCESSOR, "ch")
+    assert (completion.origin, completion.origintype, completion.invokeid) == (child, SCXML_PROCESSOR, "ch")
     alias = _observed(ctx, "done.invoke")
     assert (alias.origin, alias.origintype, alias.invokeid) == (None, None, "ch")
