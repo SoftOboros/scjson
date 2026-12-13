@@ -403,6 +403,14 @@ R-10: Root-reachable chart inclusion and communication coverage belongs to
 external reference fields through the root schema/type graph without admitting
 invalid direct root executable children.
 
+R-11: Whether an SCXML `send` carried a `delay` attribute belongs to
+`SCJSON-CONV-00-CONCEPTS.md` CONV-J.
+- INV-2 round-trip fidelity includes keeping an absent `delay` absent. In
+  SCJSON, a missing key and `null` both mean absent.
+- While CONV-J lands language by language, a converter-parity difference on
+  `delay` is allowed for a language only while `docs/COMPATIBILITY.md` lists
+  that language as a registered INV-6 exception.
+
 ## Section 11. Non-Goals
 
 - This baseline does not prove that every implementation currently conforms.
@@ -475,3 +483,5 @@ Initial archive candidates after reconciliation:
   the planning registry stub.
 - 2026-05-26: Added R-10 to delegate root-reachable chart inclusion and
   communication coverage to `SCJSON-CONV-00-CONCEPTS.md` CONV-H.
+- 2026-12-13: Added R-11 delegating send-delay presence to CONV-J (ratified
+  2026-12-13).

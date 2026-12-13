@@ -146,6 +146,10 @@ surface to audit and align is:
 Changes to this registry require Standards Action because they affect every
 language converter and generated type surface.
 
+`send.delay` (a CONV-H field) is optional, string or null, with no value
+default. `null` means absent (CONV-J, Standards Action). Converters MUST NOT
+insert the XSD default.
+
 ### Executable child order (ERRATA-007)
 
 Ratified November 21, 2026. An `onentry`, `onexit`, `transition`,
@@ -777,6 +781,159 @@ Dependencies: CONV-E, CONV-F, and CONV-H.
 Independent from: new runtime features, external I/O processors, and UI
 rendering behavior.
 
+### CONV-J: Absent and Explicit Send Delay
+
+Registration policy: **Standards Action** (`CLAUDE.md:106-117`). Changing a
+CONV-J rule requires an amendment to this document first.
+
+Ratified by the owner on 2026-12-13 (record: softoboros `docs/todo/istate/multi-language-separation/evidence/planning-decisions-2026-12-11/OWNER-ANSWERS-PLANNING-7-2026-12-13.md`, "Amendment"), with the
+decisions of 2026-12-12 (`OWNER-ANSWERS-PLANNING-4-2026-12-12.md`) and
+2026-12-13 (`OWNER-ANSWERS-PLANNING-5-2026-12-13.md`) in the same folder.
+
+Goal: an SCJSON document MUST show whether the SCXML author wrote a `delay`
+attribute on a `<send>`. An absent `delay` and an explicit `delay="0s"` MUST
+stay distinguishable through SCXML -> SCJSON -> SCXML in every converter
+named in the CONV-J scope list below.
+
+Source of the default being removed:
+
+- As defined in `xsd/scxml-module-external.xsd:53` and
+  `xsd/scxml-external-strict.xsd:53`
+  (`<xsd:attribute name="delay" type="Duration.datatype" default="0s"/>`);
+  adapted: the generation step removes `default="0s"` from both copies
+  (CONV-J-8). This is a recorded deviation from the W3C text.
+- As defined in `py/scjson/pydantic/generated.py:433-436`,
+  `py/scjson/pydantic_strict/generated.py:437`,
+  `py/scjson/dataclasses/generated.py:616-618` and
+  `py/scjson/dataclasses_strict/generated.py:624` (`delay: str`, default
+  `"0s"`, generated from the XSD default); adapted: `delay` is
+  `Optional[str]` with default `None`, keeping its duration pattern.
+- As defined in `scjson.schema.json:1728-1729` (`Send.delay`
+  `{"default": "0s", "type": "string"}`), and identically in
+  `js/scjson.schema.json` and `java/src/main/resources/scjson.schema.json`;
+  adapted: string or null, default null (CONV-J-4).
+
+Problem statement:
+
+- The generated Python models turn the XSD default into a field value, so
+  canonical SCJSON writes `"delay": "0s"` for every `send`. Every other
+  converter inserts the same value by hand to match Python.
+- Downstream generators that must refuse any authored `delay` cannot tell an
+  authored `delay="0s"` from no `delay` at all.
+- The Python SCXML export writes the default back as `delay="0s"`.
+  [ERRATA-030](ERRATA.md#errata-030--the-python-scxml-export-adds-a-default-delay-to-every-send).
+
+Canonical definitions (owned by CONV-J):
+
+- An **absent delay** is a `<send>` with no `delay` attribute. In SCJSON it
+  is a `send` object with no `delay` key, or with `"delay": null`. The two
+  SCJSON forms mean the same thing.
+- An **explicit delay** is a `<send>` with a `delay` attribute, whatever its
+  value, `0s` included. In SCJSON it is a `send` object whose `delay` key
+  holds the authored string unchanged.
+
+CONV-J scope list:
+- the Python converter and its four model variants;
+- the two XSD copies named above (CONV-J-8);
+- the schema (three copies);
+- the JavaScript, Ruby, Rust, Go, Java, C#, Lua and Swift converters;
+- the TypeScript, Rust (both tracked copies: `rust/src/scjson_props.rs` and
+  `js/src/scjson_props.rs`), Ruby and Swift bindings.
+
+The Swift converter and binding live in the `scjson-swift` repository. They
+land there as a separate change, followed by a submodule pointer bump in
+this repository.
+
+Representation rules:
+
+- CONV-J-1: in their default output, SCXML -> SCJSON converters MUST NOT
+  write a `delay` key for an absent delay. A converter option that keeps
+  empty values (Python and JavaScript `--keep-empty`) MAY write
+  `"delay": null` for an absent delay. No converter may write a string for
+  an absent delay, under any option.
+- CONV-J-2: SCXML -> SCJSON converters MUST write an explicit delay as the
+  authored string, including `"0s"`.
+- CONV-J-3: SCJSON -> SCXML converters MUST write a `delay` attribute
+  exactly when the `send` object's `delay` value is a string, and write that
+  value unchanged. A missing key or `null` gives no `delay` attribute. They
+  MUST NOT supply a default.
+- CONV-J-4: in the generated schema, `Send.delay` is
+  `{"anyOf": [{"type": "string"}, {"type": "null"}], "default": null}`.
+  That is the same form as the other optional `send` attributes, for example
+  `delayexpr`. The schema MUST NOT carry a `"0s"` default. A reader MUST
+  treat `null` as an absent delay.
+- CONV-J-5: generated typed bindings MUST represent `delay` as optional or
+  nullable. When reading, a binding MUST treat a missing key and `null` the
+  same, as an absent delay. When writing an absent delay, a binding MAY omit
+  the key or write `null`. No binding template change is required.
+- CONV-J-6: an execution engine maintained in this repository MUST read an
+  absent or null delay as zero delay. Today these engines are Python
+  (`context.py:1697-1699`) and Ruby (`context.rb:1060`), and both already do.
+  *Informative:* consumers of SCJSON or of the lowered IR (`exec_ir`
+  `SendNode.delay`) should read an absent or null delay as zero.
+- CONV-J-7: CONV-J covers `send.delay` only. Other XSD defaults that
+  converters insert are outside CONV-J:
+  - `type_value: "scxml"` on `send` and `invoke`;
+  - `type_value: "replacechildren"` on `assign`.
+
+  The `type` difference between Python and the other converters is a
+  separate punch-list item, to be closed or registered before the release
+  that carries CONV-J.
+- CONV-J-8: `py/gen_models.sh` applies a patch step to the downloaded W3C
+  XSDs before model generation. The step removes `default="0s"` from the
+  `send` `delay` attribute in `xsd/scxml-module-external.xsd` and
+  `xsd/scxml-external-strict.xsd`, and changes nothing else. It is a
+  recorded deviation from the W3C text, limited to `delay`, and follows the
+  precedent of the ratified `elseif` cardinality patch
+  (`gen_models.sh:29-30`). The checked-in XSD copies carry the patched text.
+
+Compatibility:
+
+- **Old documents.** An SCJSON document written before CONV-J that carries
+  `"delay": "0s"` is read afterward as an explicit delay. The document
+  carries nothing that tells the two cases apart.
+  - Consumers that must know whether `delay` was authored regenerate such
+    documents from their SCXML source with a CONV-J converter. No migration
+    tool is provided.
+  - A document with no SCXML source is treated as explicit.
+- **Landing.** The languages in the scope list MAY land in separate commits.
+  - While a language is pending, `docs/COMPATIBILITY.md` lists it as a
+    registered INV-6 exception.
+  - The release that carries CONV-J MUST NOT be made until every language in
+    the scope list has landed and every language that can run passes the
+    CONV-J acceptance tests.
+- **Versioning.** CONV-J changes canonical SCJSON for every `send` without a
+  `delay`, so it calls for a minor version (0.5.0) with a CHANGELOG entry.
+  The number is set at release.
+
+Acceptance tests (each language in the scope list):
+
+- absent delay -> no `delay` key -> no `delay` attribute;
+- `delay="0s"` -> `"delay": "0s"` -> `delay="0s"`;
+- `delay="2s"` is kept the same way;
+- `{"delay": null}` -> no `delay` attribute;
+- `delayexpr` without `delay` -> no `delay` key -> no `delay` attribute;
+- `target="#_internal"` (the spelling the SCXML specification and the W3C
+  tests use) without `delay` -> no `delay` attribute in the export;
+- `target="_internal"` (the spelling the strict XSD assertion at
+  `xsd/scxml-external-strict.xsd:79` tests) without `delay` -> no `delay`
+  attribute;
+- with a keep-empty option, an absent delay gives no key or
+  `"delay": null`, never a string.
+
+Python only:
+
+- the schema accepts a missing key, `"delay": null` and `"delay": "0s"`;
+- after the CONV-J-8 step, the `delayexpr` export and the `_internal`
+  export validate against `xsd/scxml-strict.xsd` with an XSD 1.1 validator.
+  They do so both with and without defaults applied;
+- after the CONV-J-8 step, `delay` + `delayexpr` and `_internal` + `delay`
+  still fail that validation;
+- the CONV-J-8 step leaves no `delay` default in the two XSD copies, changes
+  no other line, and is idempotent.
+
+Dependencies: CONV-H (the `send` field list). Independent from: trace format.
+
 ### Python SCXML export for SCION
 
 The Python SCXML exporter MUST use the default namespace on SCXML
@@ -838,6 +995,18 @@ itself is the SCION input. Replay the SoS regression tapes on Docker VM.
   audited for the CONV-H element families, defaults, and collection shapes.
 - [ ] CONV-I language propagation, corpus expansion, and SCION-supported
   reference gates land.
+- [ ] CONV-J optional `send.delay` lands in every item of the CONV-J scope
+  list, each with the CONV-J acceptance tests:
+  - the XSD patch step;
+  - the schema (three copies);
+  - the four Python model variants;
+  - the regenerated bindings;
+  - the converters, with Swift in `scjson-swift` followed by a submodule
+    bump.
+
+  `uber_test.py` reports no `delay` difference for every language that can
+  run. The COMPATIBILITY table shows no language pending. ERRATA-030 is
+  resolved. Until then, the release that carries CONV-J is not made.
 
 ## Section 8. Manager Notes
 
@@ -884,6 +1053,9 @@ It remains rejected for Python 0.3.7 and is not a dependency.
 - `py/scjson/pydantic/generated.py`
 - `py/scjson/pydantic_strict/generated.py`
 - `scjson.schema.json`
+- `xsd/scxml-module-external.xsd`, `xsd/scxml-external-strict.xsd`
+- `py/gen_models.sh`, `py/patch_send_delay.py`, `py/scjson/exec_ir.py`
+- The converter and binding files in the CONV-J scope list
 - Downstream input: SoftOboros Infinity Stack
   `docs/SCJSON-OTHER-ATTRIBUTES.md`
 
@@ -1013,3 +1185,11 @@ It remains rejected for Python 0.3.7 and is not a dependency.
   specs total. Six CONV-I sub-gates opened (LUA-CONV-G1..G6); five accepted
   as backlog, one (live harness confirmation) deferred on runtime
   availability. No implementation code changed.
+- 2026-12-13: Added CONV-J (Standards Action; ratified 2026-12-13, record
+  softoboros `docs/todo/istate/multi-language-separation/evidence/planning-decisions-2026-12-11/OWNER-ANSWERS-PLANNING-7-2026-12-13.md`; owner decisions "All languages now", 2026-12-12, and the CONV-J
+  answers of 2026-12-12 and 2026-12-13).
+  - `send.delay` becomes optional with no value default, and `null` means
+    absent.
+  - Default output keeps an absent delay absent, and keeps an explicit `0s`.
+  - The XSD default is removed by a recorded patch step.
+  - Opens ERRATA-030.

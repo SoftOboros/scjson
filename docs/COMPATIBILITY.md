@@ -33,6 +33,47 @@ Status tiers:
 | C# | Beta | CLI stabilised; parity audit in progress. |
 | Lua | Experimental | Minimal subset converter. |
 
+## Send delay (CONV-J)
+
+Since CONV-J, canonical SCJSON omits `delay` from a `send` that has no
+`delay` attribute, and keeps an explicit value such as `"0s"`
+([CONV-J](concepts/SCJSON-CONV-00-CONCEPTS.md#conv-j-absent-and-explicit-send-delay)).
+`"delay": null` means the same as no key. SCJSON written by earlier
+converters carries `"delay": "0s"` on every `send` and cannot be told apart
+from an authored `0s`; regenerate it from SCXML if the difference matters.
+
+| Language | Unit | CONV-J status | Verified where |
+|---|---|---|---|
+| Python | converter, models, schema, XSD patch step | pending (registered INV-6 exception) | — |
+| JavaScript | converter, TypeScript binding | pending (registered INV-6 exception) | — |
+| Ruby | converter, binding | pending (registered INV-6 exception) | — |
+| Rust | converter, binding (both copies) | pending (registered INV-6 exception) | — |
+| Go | converter | pending (registered INV-6 exception) | — |
+| Java | converter | pending (registered INV-6 exception) | — |
+| C# | converter | pending (registered INV-6 exception) | — |
+| Lua | converter | pending (registered INV-6 exception) | — |
+| Swift | converter, binding (`scjson-swift`, then submodule bump) | not yet done (registered INV-6 exception) | — |
+
+Status values, from lowest to highest: "pending", "landed, unverified",
+"landed, verified". When a language moves to "landed, verified", the
+"Verified where" column records where it was verified (this repository's
+Windows checkout, or the docker-vm image).
+
+While a language is pending, its SCJSON output still carries
+`"delay": "0s"`. This is a registered INV-6 exception, not a parity failure.
+No release carries CONV-J until every row reads "landed", and every row
+whose language can run reads "landed, verified".
+
+### Recorded deviation from the W3C schema text
+
+`py/gen_models.sh` removes `default="0s"` from the `send` `delay` attribute
+in `xsd/scxml-module-external.xsd` and `xsd/scxml-external-strict.xsd`
+(CONV-J-8, `py/patch_send_delay.py`). Without the change, the W3C strict
+schema's own assertions reject a `send` that has `delayexpr` or
+`target="_internal"` and no `delay`, because the default is applied before
+the assertions run. The only other scjson change to the W3C XSDs is the
+`elseif` cardinality (`patch_execution_order.py --xsd`).
+
 PPTX import and export have their own conformance matrix. All nine maintained
 implementations have local exchange and copied-fragment evidence. Installed
 distribution packages and release publication remain open.

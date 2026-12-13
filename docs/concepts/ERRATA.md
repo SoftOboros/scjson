@@ -64,6 +64,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-027 | 🟢 | Python SCXML exports require an adapter for SCION | 2026-11-29 | Python conversion / CONV-I |
 | ERRATA-028 | 🟢 | Untargeted SCXML sends carry no origin | 2026-12-12 | Python execution / SCXML processor |
 | ERRATA-029 | 🟢 | The model path raises on a body-less `<content>` in single-kind blocks | 2026-12-08 | Python execution / model loader |
+| ERRATA-030 | ⚪ | The Python SCXML export adds a default delay to every send | 2026-12-12 | CONV-J (`SCJSON-CONV-00-CONCEPTS.md`) |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
@@ -1495,6 +1496,41 @@ Other language engines and the Docker VM were not run.
 
 **Tracking.** Punch list N6 (softoboros `SCJSON-PUNCH-LIST.md`).
 [Regression tests](../../py/tests/test_content_model_path.py)
+
+## ERRATA-030 — The Python SCXML export adds a default delay to every send
+
+**Symptom.** At `4a8c0cc`, the Python SCXML export adds `delay="0s"` to
+every `send` that lacks one, including `delayexpr` and `_internal` sends.
+Canonical SCJSON carries `"delay": "0s"` on every `send`, so an authored
+`delay="0s"` cannot be told apart from no `delay` at all.
+
+The strict XSD assertions `xsd/scxml-external-strict.xsd:78`
+(`not(@delay and @delayexpr)`) and `:79` (no delay with
+`target eq '_internal'`) fail for such sends even without the exported
+attribute. The strict XSD's own `default="0s"` (`:53`) is applied before the
+assertions run. Run with `xmlschema` 4.3.2 (`XMLSchema11`) from the
+softoboros venv, on 2026-12-12; `py/requirements.txt` pins 4.1.0.
+
+The same applies to `typeexpr` sends through the `type` default (`:49`,
+`:77`; for `invoke`, `:110` and `:136`, read only). That case is outside
+CONV-J (CONV-J-7).
+
+**Root cause.** The W3C XSDs declare `default="0s"` on the `send` `delay`
+attribute (`xsd/scxml-module-external.xsd:53`,
+`xsd/scxml-external-strict.xsd:53`). xsdata turns it into the field default
+`delay: str = "0s"` in the four generated model variants, and from there
+into the schema default. Every other converter inserts the same value by
+hand to match Python.
+
+**Fix prescription.** CONV-J
+([SCJSON-CONV-00](SCJSON-CONV-00-CONCEPTS.md#conv-j-absent-and-explicit-send-delay)):
+CONV-J-1 to CONV-J-3 and CONV-J-8.
+
+**Verification.** Pending: CONV-J's acceptance tests, language by language
+(`docs/COMPATIBILITY.md`, "Send delay (CONV-J)").
+
+**Tracking.** First seen 2026-12-12 (N2 design note, sixth check). Owning
+phase: CONV-J, ratified 2026-12-13.
 
 ## How to add an entry
 
