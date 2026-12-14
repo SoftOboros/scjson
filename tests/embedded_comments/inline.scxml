@@ -1,0 +1,14 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0">
+  <state id="s">
+    <invoke>
+      <content>
+        <!--NESTED-->
+        <scxml version="1.0">
+          <!--INSIDE-->
+          <final id="f"/>
+        </scxml>
+        <!--WRAPPER-->
+      </content>
+    </invoke>
+  </state>
+</scxml>

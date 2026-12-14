@@ -582,6 +582,16 @@ def _build_tag_to_attr_map(cls: type) -> dict[str, str]:
     return mapping
 
 
+def _inline_charts(parent: Any) -> list[Any]:
+    """Index typed charts in mixed content without counting text or wildcard XML."""
+    if type(parent).__name__ != "Content":
+        return []
+    return [
+        item for item in getattr(parent, "content", ()) or ()
+        if type(item).__name__ == "Scxml"
+    ]
+
+
 def _resolve_child(parent: Any, tag: str, index: int) -> Any | None:
     """Return ``parent``'s ``index``-th child whose XML tag name is ``tag``.
 
@@ -591,6 +601,9 @@ def _resolve_child(parent: Any, tag: str, index: int) -> Any | None:
         return None
     mapping = _build_tag_to_attr_map(type(parent))
     attr = mapping.get(tag)
+    if attr is None and tag == "scxml":
+        charts = _inline_charts(parent)
+        return charts[index] if 0 <= index < len(charts) else None
     if attr is None:
         return None
     coll = getattr(parent, attr, None)
@@ -668,6 +681,9 @@ def _collect_help_text_addresses(
     # Recurse into typed child fields.
     cls = type(model)
     mapping = _build_tag_to_attr_map(cls)
+    if "scxml" not in mapping:
+        for idx, chart in enumerate(_inline_charts(model)):
+            _collect_help_text_addresses(chart, address + (("scxml", idx),), out)
     for tag, attr in mapping.items():
         coll = getattr(model, attr, None)
         if coll is None:
@@ -802,7 +818,8 @@ def inject_help_text_comments_into_xml(xml_str: str, model: Any) -> str:
         idx = list(parent).index(target)
         for offset, cnode in enumerate(comment_nodes):
             parent.insert(idx + offset, cnode)
-            cnode.tail = "\n" + indent if leading_text else ""
+            # Only copy indentation. Mixed payload text already precedes the comment.
+            cnode.tail = "\n" + indent if leading_text and not leading_text.strip() else ""
         # Make sure the *first* injected comment inherits the original
         # leading whitespace (preceding sibling tail / parent.text) — that
         # is already true, because we did not touch ``prev.tail`` /

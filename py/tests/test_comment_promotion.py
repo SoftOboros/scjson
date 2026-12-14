@@ -468,3 +468,48 @@ def test_extract_returns_address_map_with_local_names():
     # Expect one entry for the state.
     expected_key = (("scxml", 0), ("state", 0))
     assert addr_map.get(expected_key) == ["s1 doc"]
+
+
+@pytest.mark.parametrize("family", ["dataclasses", "dataclasses_strict"])
+def test_embedded_documentation_owners(family):
+    """Preserve the wrapper, machine and final as three distinct owners."""
+    from pathlib import Path
+
+    fixture = Path(__file__).resolve().parents[2] / "tests/embedded_comments/inline.scxml"
+    from importlib import import_module
+
+    handler = SCXMLDocumentHandler(model_class=import_module(f"scjson.{family}").Scxml)
+    doc = json.loads(handler.xml_to_json(fixture.read_text(encoding="utf-8")))
+    xml = handler.json_to_xml(json.dumps(doc))
+    wrapper = doc["state"][0]["invoke"][0]["content"][0]
+    assert wrapper["help_text"] == ["WRAPPER"]
+    machine = wrapper["content"][0]
+    assert machine["help_text"] == ["NESTED"]
+    assert machine["final"][0]["help_text"] == ["INSIDE"]
+    assert json.loads(handler.xml_to_json(xml)) == doc
+
+
+def test_inline_chart_help_with_mixed_content():
+    """Count machines independently of foreign nodes and surrounding text."""
+    xml = f"""<scxml {SCXML_NS} version="1.0"><state id="outer"><invoke><content>
+      <extra xmlns="urn:other"><!--opaque--><scxml/></extra>
+      <!--first--><scxml version="1.0"><final id="a"/></scxml>
+      <!--second--><!--second--><scxml version="1.0"><final id="b"/></scxml>
+    </content></invoke></state></scxml>"""
+    doc, back = _round_trip(xml)
+    children = doc["state"][0]["invoke"][0]["content"][0]["content"]
+    charts = [entry for entry in children if isinstance(entry, dict) and "final" in entry]
+    assert [entry["help_text"] for entry in charts] == [["first"], ["second", "second"]]
+    assert "opaque" not in json.dumps(doc)
+    assert back.count("<!--second-->") == 2
+    assert back.count("<!--first-->") == 1
+
+
+def test_inline_help_preserves_preceding_payload_text():
+    """Inserting a leading comment must not repeat preceding mixed text."""
+    xml = f"""<scxml {SCXML_NS} version="1.0"><state id="outer"><invoke>
+      <content>prefix<!--nested--><scxml version="1.0"><final id="f"/></scxml></content>
+    </invoke></state></scxml>"""
+    doc, back = _round_trip(xml)
+    assert back.count("prefix") == 1
+    assert _convert(back) == doc
