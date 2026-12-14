@@ -199,6 +199,9 @@ func isScxmlLike(obj map[string]interface{}) bool {
 	if obj == nil {
 		return false
 	}
+	if _, ok := obj["state_order"]; ok {
+		return true
+	}
 	if _, ok := obj["state"]; ok {
 		return true
 	}
@@ -305,12 +308,32 @@ func elementToMap(elem *etree.Element, includeOptional bool) map[string]interfac
 		}
 	}
 
+	field := orderField(elem.Tag)
+	var kinds []interface{}
 	for _, childToken := range elem.Child {
 		switch child := childToken.(type) {
 		case *etree.Element:
+			foreign := child.NamespaceURI() != scxmlNS && child.NamespaceURI() != elem.NamespaceURI()
+			if field == "execution_order" && (foreign || !scxmlElements[child.Tag]) {
+				extension := anyElementToValue(child)
+				qname := extensionName(child)
+				extension["qname"] = qname
+				appendChild(node, "other_element", extension)
+				kinds = append(kinds, qname)
+				continue
+			}
+			if foreign && orderedKind(field, child.Tag) {
+				extension := anyElementToValue(child)
+				extension["qname"] = extensionName(child)
+				appendChild(node, "other_element", extension)
+				continue
+			}
 			if !scxmlElements[child.Tag] {
 				appendChild(node, "content", anyElementToValue(child))
 				continue
+			}
+			if orderedKind(field, child.Tag) {
+				kinds = append(kinds, child.Tag)
 			}
 			key := child.Tag
 			if renamed, ok := renameChildKeys[key]; ok {
@@ -326,7 +349,7 @@ func elementToMap(elem *etree.Element, includeOptional bool) map[string]interfac
 			if elem.Tag == "content" && child.Tag == "scxml" {
 				targetKey = "content"
 			}
-			if targetKey == "else_value" || targetKey == "elseif" {
+			if targetKey == "else_value" {
 				node[targetKey] = childMap
 				continue
 			}
@@ -344,6 +367,10 @@ func elementToMap(elem *etree.Element, includeOptional bool) map[string]interfac
 		}
 	}
 
+	captureOrder(node, field, kinds)
+	if markers, ok := node["elseif"].([]interface{}); ok && len(markers) == 1 {
+		node["elseif"] = markers[0]
+	}
 	if elem.Tag == "donedata" {
 		if content, ok := node["content"].([]interface{}); ok && len(content) == 1 {
 			node["content"] = content[0]
@@ -396,6 +423,14 @@ func removeEmptyWithKey(key string, value interface{}) interface{} {
 	case map[string]interface{}:
 		cleaned := make(map[string]interface{})
 		for k, v := range val {
+			// Empty child objects still occupy a position in an explicit sequence.
+			if children, ok := v.([]interface{}); ok && orderedPayload(val, k) {
+				for i, item := range children {
+					children[i] = cleanPayload(k, item)
+				}
+				cleaned[k] = children
+				continue
+			}
 			cleanedVal := removeEmptyWithKey(k, v)
 			if cleanedVal == nil {
 				if keepEmptyKeys[k] {
@@ -556,12 +591,22 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 	}
 
 	elemName := name
+	ns, expanded := "", false
 	if qname, ok := obj["qname"].(string); ok && qname != "" {
 		elemName = qname
+		if strings.HasPrefix(qname, "{") {
+			var local string
+			ns, local, expanded = strings.Cut(qname[1:], "}")
+			if expanded {
+				elemName = local
+			}
+		}
 	}
 
 	elem := etree.NewElement(elemName)
-	if elemName == "scxml" {
+	if expanded {
+		elem.CreateAttr("xmlns", ns)
+	} else if elemName == "scxml" {
 		elem.CreateAttr("xmlns", "http://www.w3.org/2005/07/scxml")
 	} else if !strings.Contains(elemName, ":") && !strings.Contains(elemName, "{") && !scxmlElements[elemName] {
 		elem.CreateAttr("xmlns", "")
@@ -598,6 +643,16 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 			continue
 		}
 		switch {
+		case k == "execution_order" || k == "region_order" || k == "state_order":
+			if sequence, ok := v.(orderedGroup); ok {
+				for _, child := range sequence {
+					payload := cleanPayload(child.kind, child.payload).(map[string]interface{})
+					if strings.HasPrefix(child.kind, "{") {
+						payload["qname"] = child.kind
+					}
+					elem.AddChild(mapToElement(child.kind, payload))
+				}
+			}
 		case k == "content":
 			switch val := v.(type) {
 			case []interface{}:
@@ -745,6 +800,9 @@ func xmlToJSON(xmlStr string, omitEmpty bool) (string, error) {
 		return "", errors.New("unsupported root element")
 	}
 
+	if err := validateMarkers(root); err != nil {
+		return "", err
+	}
 	includeOptional := !omitEmpty
 	data := elementToMap(root, includeOptional)
 	stripRootTransitions(data)
@@ -782,6 +840,9 @@ func jsonToXML(jsonStr string) (string, error) {
 		return "", errors.New("invalid JSON payload")
 	}
 	collapseWhitespace(data)
+	if err := prepareOrders("scxml", data); err != nil {
+		return "", err
+	}
 	if cleaned := removeEmpty(data); cleaned != nil {
 		if root, ok := cleaned.(map[string]interface{}); ok {
 			data = root
