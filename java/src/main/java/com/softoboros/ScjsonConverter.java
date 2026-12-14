@@ -241,13 +241,25 @@ public final class ScjsonConverter {
             result.putIfAbsent("autoforward", "false");
         }
 
+        String field = ChildOrder.field(name);
+        List<String> order = new ArrayList<>();
         List<String> textItems = new ArrayList<>();
         NodeList children = element.getChildNodes();
         for (int i = 0; i < children.getLength(); i++) {
             Node child = children.item(i);
             if (child instanceof Element childElement) {
                 String childName = localName(childElement);
-                if (SCXML_ELEMENTS.contains(childName)) {
+                String uri = childElement.getNamespaceURI();
+                boolean foreign = !ChildOrder.NS.equals(uri) && (uri != null || element.getNamespaceURI() != null);
+                if (field.equals("execution_order") && (foreign || !SCXML_ELEMENTS.contains(childName))) {
+                    String token = "{" + (uri == null ? "" : uri) + "}" + childName;
+                    var extension = anyElementToValue(childElement);
+                    extension.put("qname", token);
+                    appendChild(result, "other_element", extension);
+                    order.add(token);
+                } else if (!foreign && SCXML_ELEMENTS.contains(childName)) {
+                    ChildOrder.checkMarker(name, childName, result.containsKey("else_value"));
+                    if (ChildOrder.kinds(field).contains(childName)) order.add(childName);
                     Map<String, Object> converted = elementToMap(childElement);
                     String mappedName = switch (childName) {
                         case "if" -> "if_value";
@@ -267,7 +279,7 @@ public final class ScjsonConverter {
                         result.put(targetKey, converted);
                     } else if ("else_value".equals(targetKey)) {
                         result.put(targetKey, converted.isEmpty() ? new LinkedHashMap<>() : converted);
-                    } else if ("elseif".equals(childName)) {
+                    } else if ("elseif".equals(childName) && !result.containsKey(targetKey)) {
                         result.put(targetKey, converted);
                     } else {
                         appendChild(result, targetKey, converted);
@@ -282,6 +294,7 @@ public final class ScjsonConverter {
                 }
             }
         }
+        if (order.stream().distinct().count() > 1) result.put(field, order);
         for (String text : textItems) {
             appendChild(result, "content", text);
         }
@@ -383,7 +396,11 @@ public final class ScjsonConverter {
             List<String> keys = new ArrayList<>(map.keySet());
             for (String childKey : keys) {
                 Object item = map.get(childKey);
-                if (pruneEmpty(item, childKey) && !ALWAYS_KEEP.contains(childKey)) {
+                if (ChildOrder.FIELDS.contains(childKey)) continue;
+                if (ChildOrder.keep(map, childKey)) {
+                    if (item instanceof List<?> items) items.forEach(v -> pruneEmpty(v, childKey));
+                    else pruneEmpty(item, childKey);
+                } else if (pruneEmpty(item, childKey) && !ALWAYS_KEEP.contains(childKey)) {
                     map.remove(childKey);
                 }
             }
@@ -432,10 +449,18 @@ public final class ScjsonConverter {
         if (qname instanceof String str && !str.isEmpty()) {
             elementName = str;
         }
-        Element element = doc.createElement(elementName);
+        boolean expanded = elementName.startsWith("{");
+        String uri = null;
+        if (expanded) {
+            int end = elementName.indexOf('}');
+            uri = elementName.substring(1, end);
+            elementName = elementName.substring(end + 1);
+        }
+        Element element = expanded ? doc.createElementNS(uri, elementName) : doc.createElement(elementName);
+        if (expanded) element.setAttribute("xmlns", uri);
         if ("scxml".equals(name)) {
             element.setAttribute("xmlns", "http://www.w3.org/2005/07/scxml");
-        } else if (!elementName.contains(":" ) && !elementName.contains("{") && !SCXML_ELEMENTS.contains(elementName)) {
+        } else if (!expanded && !elementName.contains(":" ) && !elementName.contains("{") && !SCXML_ELEMENTS.contains(elementName)) {
             element.setAttribute("xmlns", "");
         }
         Object textValue = map.get("text");
@@ -455,7 +480,7 @@ public final class ScjsonConverter {
             }
         }
 
-        for (Map.Entry<String, Object> entry : map.entrySet()) {
+        for (Map.Entry<String, Object> entry : ChildOrder.entries(name, map)) {
             String key = entry.getKey();
             if ("qname".equals(key) || "text".equals(key) || "attributes".equals(key)) {
                 continue;
@@ -597,7 +622,7 @@ public final class ScjsonConverter {
         }
     }
 
-    private static String mapStructuralKey(String key) {
+    static String mapStructuralKey(String key) {
         return switch (key) {
             case "if_value" -> "if";
             case "else_value" -> "else";
