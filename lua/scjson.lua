@@ -13,7 +13,7 @@ Python, TypeScript, and Rust implementations.
 -- Minimal SCXML ↔ scjson conversion utilities.
 -- @module scjson
 
-local lom = require('lxp.lom')
+local lxp = require('lxp')
 local json = require('dkjson')
 
 local scjson = {}
@@ -105,7 +105,12 @@ end
 -- existing omission of null-valued attributes such as send.delay.
 local function omit_nulls(map)
     for k, v in pairs(map) do
-        if not KINDS[k] then
+        if k == 'help_text' then
+            if not is_array(v) then error('help_text must be a string array') end
+            for _, entry in ipairs(v) do
+                if type(entry) ~= 'string' then error('help_text entries must be strings') end
+            end
+        elseif not KINDS[k] then
             if v == json.null then map[k] = nil
             elseif type(v) == 'table' then omit_nulls(v) end
         end
@@ -201,6 +206,90 @@ local SCXML_ELEMS = {
     initial = true,
 }
 
+-- Match the common-margin repair used by the reference converter.
+local function repair_comment(text)
+    if not text:find('\n', 1, true) then return text:match('^%s*(.-)%s*$') end
+    local lines, margin = {}, math.huge
+    for line in (text .. '\n'):gmatch('([^\n]*)\n') do
+        if line:find('%S') then
+            margin = math.min(margin, #line:match('^[ \t]*'))
+        end
+        if #lines > 0 or line:find('%S') then lines[#lines + 1] = line end
+    end
+    while #lines > 0 and not lines[#lines]:find('%S') do lines[#lines] = nil end
+    for i, line in ipairs(lines) do
+        if #line >= margin then lines[i] = line:sub(margin + 1) end
+    end
+    return table.concat(lines, '\n')
+end
+
+-- Build the ordered LOM shape, retaining comments at document level as well.
+-- Keep character data contiguous when Expat splits a text run across callbacks.
+local function parse_document(xml)
+    local document = { help = {} }
+    local stack = { document }
+    local function flush(parent, owner)
+        if not parent.pending then return end
+        owner.help = owner.help or {}
+        for _, entry in ipairs(parent.pending) do owner.help[#owner.help + 1] = entry end
+        parent.pending = nil
+    end
+    local parser = lxp.new({
+        StartElement = function(_, name, attrs)
+            local parent = stack[#stack]
+            local child = { tag = name, attr = attrs }
+            child.scope = namespace_scope(child, parent.scope)
+            local prefix, tag = name:match('^([^:]+):(.+)$')
+            tag = tag or name
+            local uri = child.scope[prefix or '']
+            local typed = SCXML_ELEMS[tag] and (uri == SCXML_NS or (not prefix and not uri))
+            -- The canonical reader stops promotion at embedded charts.
+            if tag == 'scxml' and typed then
+                parent.pending = nil
+            else
+                flush(parent, typed and child or parent)
+            end
+            child.collect = typed and tag ~= 'script' and tag ~= 'data'
+                and (parent == document or (parent.collect and tag ~= 'scxml'))
+            parent[#parent + 1] = child
+            stack[#stack + 1] = child
+        end,
+        EndElement = function()
+            local node = table.remove(stack)
+            flush(node, node)
+        end,
+        CharacterData = function(_, text)
+            local node = stack[#stack]
+            if node == document then return end
+            if text:find('%S') then flush(node, node) end
+            if type(node[#node]) == 'string' then node[#node] = node[#node] .. text
+            else node[#node + 1] = text end
+        end,
+        Comment = function(_, text)
+            local node = stack[#stack]
+            if node ~= document and not node.collect then return end
+            local body = repair_comment(text)
+            if body == '' then return end
+            if node == document then
+                document.help[#document.help + 1] = body
+            else
+                node.pending = node.pending or {}
+                node.pending[#node.pending + 1] = body
+            end
+        end,
+    })
+    local ok, message = parser:parse(xml)
+    if ok then ok, message = parser:parse() end
+    parser:close()
+    if not ok then error(message) end
+    local root = document[1]
+    if root and #document.help > 0 then
+        for _, entry in ipairs(root.help or {}) do document.help[#document.help + 1] = entry end
+        root.help = document.help
+    end
+    return root
+end
+
 local COLLAPSE_ATTRS = {
     expr = true,
     cond = true,
@@ -264,22 +353,27 @@ end
 -- Convert an arbitrary XML element into the generic AnyElement structure.
 -- @param node table LOM element node
 -- @return table representation containing qname/text/attributes/children
-local function any_element_to_value(node)
+local function any_element_to_value(node, include)
     local result = { qname = node.tag }
+    if include then
+        local prefix, tag = node.tag:match('^([^:]+):(.+)$')
+        local uri = node.scope[prefix or ''] or ''
+        result.qname = '{' .. uri .. '}' .. (tag or node.tag)
+    end
     if node.attr and next(node.attr) then
         local attrs = {}
         for k, v in pairs(node.attr) do
-            if type(k) == 'string' then
+            if type(k) == 'string' and not (include and (k == 'xmlns' or k:sub(1, 6) == 'xmlns:')) then
                 attrs[k] = v
             end
         end
-        result.attributes = attrs
+        if next(attrs) then result.attributes = attrs end
     end
     local text_parts = {}
     local children = {}
     for _, child in ipairs(node) do
         if type(child) == 'table' then
-            table.insert(children, any_element_to_value(child))
+            table.insert(children, any_element_to_value(child, include))
         elseif type(child) == 'string' and child:match('%S') then
             table.insert(text_parts, child)
         end
@@ -307,12 +401,12 @@ end
 -- Convert an XML element node into the canonical scjson map structure.
 -- @param node table LOM element node
 -- @return table canonical representation
-local function element_to_map(node, scope)
-    local map = {}
+local function element_to_map(node)
+    local map = { help_text = node.help }
     local attrs = node.attr or {}
     for k, v in pairs(attrs) do
         if type(k) ~= 'string' then
-            -- lxp.lom provides numeric indices recording attribute order; ignore them.
+            -- LuaExpat provides numeric indices recording attribute order; ignore them.
         elseif node.tag == 'transition' and k == 'target' then
             map.target = split_tokens(v)
         elseif k == 'initial' then
@@ -363,7 +457,7 @@ local function element_to_map(node, scope)
     local text_items = {}
     for _, child in ipairs(node) do
         if type(child) == 'table' then
-            local child_scope = namespace_scope(child, scope)
+            local child_scope = child.scope
             local prefix, tag = child.tag:match('^([^:]+):(.+)$')
             tag = tag or child.tag
             local uri = child_scope[prefix or '']
@@ -393,7 +487,7 @@ local function element_to_map(node, scope)
                 else
                     key = tag
                 end
-                local child_map = element_to_map(child, child_scope)
+                local child_map = element_to_map(child)
                 local target_key
                 if tag == 'scxml' and node.tag ~= 'scxml' then
                     target_key = 'content'
@@ -421,6 +515,8 @@ local function element_to_map(node, scope)
                 else
                     append_child(map, target_key, child_map)
                 end
+            elseif uri == 'http://www.w3.org/2001/XInclude' and tag == 'include' then
+                append_child(map, 'other_element', any_element_to_value(child, true))
             else
                 append_child(map, 'content', any_element_to_value(child))
             end
@@ -586,15 +682,15 @@ end
 -- @return table element descriptor with ``name``, ``attributes`` and ``children``
 local function map_to_element(name, map)
     local fields = entries(name, map)
-    if name == 'scxml' and not (map.state or map.parallel or map.final or map.state_order) then
+    if name == 'scxml' and #fields == 1 and fields[1][1] == 'content' then
         local content = map.content
-        if type(content) == 'table' and is_array(content) and #content == 1 and type(content[1]) == 'table' then
+        if is_array(content) and #content == 1 and type(content[1]) == 'table' and not content[1].qname then
             return map_to_element('scxml', content[1])
         end
     end
 
     local elem_name = map.qname or name
-    local elem = { name = elem_name, attributes = {}, children = {} }
+    local elem = { name = elem_name, attributes = {}, children = {}, help = map.help_text }
 
     local uri, local_name = elem_name:match('^%{([^}]*)%}(.+)$')
     if uri then
@@ -620,7 +716,7 @@ local function map_to_element(name, map)
 
     for _, entry in ipairs(fields) do
         local k, v = entry[1], entry[2]
-        if k == 'qname' or k == 'text' or k == 'attributes' then
+        if k == 'help_text' or k == 'qname' or k == 'text' or k == 'attributes' then
             -- handled above
         elseif k == 'content' then
             if type(v) == 'table' then
@@ -722,7 +818,15 @@ end
 -- @return string XML fragment
 local function render_element(element, indent)
     indent = indent or ''
-    local parts = { indent, '<', element.name }
+    local parts = {}
+    for _, body in ipairs(element.help or {}) do
+        if body:find('%S') then
+            while body:find('--', 1, true) do body = body:gsub('%-%-', '- -') end
+            if body:sub(-1) == '-' then body = body .. ' ' end
+            parts[#parts + 1] = indent .. '<!--' .. body .. '-->\n'
+        end
+    end
+    parts[#parts + 1] = indent .. '<' .. element.name
     for _, k in ipairs(sorted_keys(element.attributes)) do
         local v = element.attributes[k]
         if v ~= nil then
@@ -769,14 +873,14 @@ end
 -- @param omit_empty boolean remove empty values when true
 -- @return string scjson representation
 function scjson.xml_to_json(xml_str, omit_empty)
-    local ok, root = pcall(lom.parse, xml_str)
+    local ok, root = pcall(parse_document, xml_str)
     if not ok then
         error(root)
     end
     if type(root) ~= 'table' or root.tag ~= 'scxml' then
         error('Unsupported document: root element must be <scxml>')
     end
-    local data = element_to_map(root, namespace_scope(root))
+    local data = element_to_map(root)
     collapse_whitespace(data)
     if omit_empty == nil then
         omit_empty = true

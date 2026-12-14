@@ -77,7 +77,12 @@ climb — converter parity, then engine parity — not engine work alone.
   live G6 run on offline docker-vm at `b9d74cd` failed all 920 admitted
   tutorial comparisons and six focused comparisons. The ordering follow-up
   reduced this to 912 tutorial and four focused failures. Executable
-  extension ordering covers only part of G1. G1–G5 remain open.
+  extension ordering covers only part of G1.
+- [x] Implement ordered help text and unresolved XInclude preservation
+  (G2 and preserve-mode G4). Comment promotion matches Python on the
+  measured corpus, including its known embedded chart omissions.
+- [x] Verify G6 on the current corpus. All 920 admitted tutorial and six
+  focused comparisons passed. G1, the G3 follow-up and G5 remain open.
 - [ ] Land LUA-CONV-G1 through LUA-CONV-G5 (see the audit doc's Section 4
   gate table) in the Lua converter.
 - [ ] Rerun LUA-CONV-G6 (`python py/uber_test.py -l lua` against the tutorial
@@ -185,7 +190,7 @@ climb — converter parity, then engine parity — not engine work alone.
 - Converter-parity audit complete (static code review):
   `docs/concepts/CONV-I-LUA-PARITY-AUDIT.md`. Five concrete gaps accepted
   as backlog (LUA-CONV-G1..G5); live harness confirmation (LUA-CONV-G6)
-  deferred on Lua runtime availability.
+  passed on the current corpus and must be repeated after the remaining gates.
 - Depends on LUA-CONV-G1..G5 landing (Section 0) before Section 1 engine
   work is meaningful, and on EXEC-D before Section 2 ordering work.
 

@@ -165,3 +165,44 @@ describe('child order', function()
         end
     end)
 end)
+
+describe('documentation and XInclude', function()
+    local scjson = require('scjson')
+    local json = require('dkjson')
+    local lom = require('lxp.lom')
+
+    it('attaches ordered comments to each occurrence', function()
+        for _, omit in ipairs({true, false}) do
+            local wire = scjson.xml_to_json([[<!--root--><scxml><!-- first --><!--second--><state id="s"><!-- a --><onentry><!-- b --><log/><raise event="next"/><!-- c --><log/></onentry><!-- tail --></state><script><!--ignore-->run()</script></scxml><!--after-->]], omit)
+            local obj = json.decode(wire)
+            assert.are.equal('root,after', table.concat(obj.help_text, ','))
+            assert.are.equal('first,second,tail', table.concat(obj.state[1].help_text, ','))
+            assert.are.equal('c', obj.state[1].onentry[1].log[2].help_text[1])
+            assert.is_nil(wire:find('ignore'))
+            local xml = scjson.json_to_xml(wire, omit)
+            assert.is_nil(xml:find('help_text'))
+            local _, count = xml:gsub('<!%-%-', '')
+            assert.are.equal(8, count)
+        end
+    end)
+
+    it('validates and repairs help text before emission', function()
+        for _, bad in ipairs({'null', '[null]', '"bad"', '{}'}) do
+            assert.has_error(function() scjson.json_to_xml('{"help_text":' .. bad .. '}') end)
+        end
+        local xml = scjson.json_to_xml('{"help_text":["a--b-"]}')
+        assert.is.truthy(xml:find('<!--a- -b- -->', 1, true))
+    end)
+
+    it('retains the chart, expanded include names and fallback subtree', function()
+        local wire = scjson.xml_to_json([[<scxml xmlns="http://www.w3.org/2005/07/scxml" xmlns:i="http://www.w3.org/2001/XInclude"><i:include href="missing.xml"><i:fallback><state id="f"/></i:fallback></i:include><i:include href="second.xml"/></scxml>]])
+        local obj = json.decode(wire)
+        assert.are.equal('{http://www.w3.org/2001/XInclude}include', obj.other_element[1].qname)
+        assert.are.equal(2, #obj.other_element)
+        local xml = scjson.json_to_xml(wire)
+        local chart = assert(lom.parse(xml))
+        assert.are.equal('scxml', chart.tag)
+        assert.is.truthy(xml:find('<fallback xmlns="http://www.w3.org/2001/XInclude"', 1, true))
+        assert.is.truthy(xml:find('id="f"', 1, true))
+    end)
+end)

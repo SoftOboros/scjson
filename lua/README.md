@@ -47,4 +47,16 @@ Use `--view tabular` or `--view bubble` to export a single view. Use
 output. A fragment whose baseline did not survive copying requires the
 original baseline, the selected object IDs, and a current chart.
 
+## Documentation and XInclude
+
+The converter imports authoring comments as ordered `help_text` arrays and emits
+one leading comment per entry. It follows the current Python reference for
+embedded charts inside `content`, where comment promotion stops. Keep the
+original XML if you need those comments or exact lexical placement.
+
+XInclude uses preserve mode. The converter keeps unresolved directives in
+`other_element` with expanded names and does not read the referenced files.
+Grouping children by kind can change where an include appears among states.
+Keep the original XML for assembly that depends on that position.
+
 All source code in this directory is released under the BSD 1-Clause license. See [LICENSE](./LICENSE) and [LEGAL.md](./LEGAL.md) for details.

@@ -31,7 +31,7 @@ Status tiers:
 | Go | Beta | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../go/README.md#documentation-and-xinclude). |
 | Swift | Beta | CLI stabilised; parity audit in progress. |
 | C# | Beta | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../csharp/README.md#documentation-and-xinclude). |
-| Lua | Experimental | [LUA-CONV-G6](concepts/CONV-I-LUA-PARITY-AUDIT.md) remains open. After the ordering repair, 456 JSON and 456 XML tutorial comparisons still failed, plus four focused comparisons. |
+| Lua | Experimental | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../lua/README.md#documentation-and-xinclude). |
 
 PPTX import and export have their own conformance matrix. All nine maintained
 implementations have local exchange and copied-fragment evidence. Installed
@@ -56,7 +56,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Go | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | Java | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | C# | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
-| Lua | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Raw order checks passed on 851 mixed owners. Eight fresh runs were byte-identical. Missing help text and XInclude, including invalid XML, still block parity. |
+| Lua | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | Swift | converter, binding (`scjson-swift`, then submodule bump) | not yet done (registered INV-6 exception) | — |
 
 Status values, from lowest to highest: "pending", "landed, unverified",
