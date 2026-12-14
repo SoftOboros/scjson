@@ -259,8 +259,8 @@ public static class Converter
                 {
                     ChildOrder.CheckMarker(element.Name.LocalName, childName, map.ContainsKey("else_value"));
                     if (ChildOrder.Kinds(field).Contains(childName)) order.Add(childName);
-                    // Python's address resolver stops at an embedded chart in a content payload.
-                    bool childPromotes = promote && childName != "scxml" && element.Name.LocalName is not ("script" or "data");
+                    bool childPromotes = promote && element.Name.LocalName is not ("script" or "data")
+                        && (childName != "scxml" || element.Name.LocalName == "content");
                     var converted = ElementToMap(child, childPromotes);
                     if (childPromotes) Documentation.Flush(pending, converted);
                     else pending.Clear();

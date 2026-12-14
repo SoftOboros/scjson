@@ -15,6 +15,22 @@ namespace ScjsonCli.Tests;
 /// <summary>Exercise documentation and unresolved includes through both public conversions.</summary>
 public class DocumentationTests
 {
+    /// <summary>Check each leading comment on both passes through the public API.</summary>
+    [Fact]
+    public void PreservesInlineChartDocumentation()
+    {
+        string xml = """<scxml><state id="s"><invoke><content><!--chart--><scxml><!--inner--><final id="f"/></scxml><!--wrapper--></content></invoke></state></scxml>""";
+        for (int pass = 0; pass < 2; pass++)
+        {
+            xml = Converter.JsonToXml(Converter.XmlToJson(xml, true), true);
+            string compact = string.Concat(xml.Where(ch => !char.IsWhiteSpace(ch)));
+            Assert.Contains("<!--wrapper--><content", compact);
+            Assert.Contains("<!--chart--><scxml", compact);
+            Assert.Contains("<!--inner--><final", compact);
+            Assert.Equal(3, XDocument.Parse(xml).DescendantNodes().OfType<XComment>().Count());
+        }
+    }
+
     /// <summary>Keep comments associated with their own occurrence during grouping.</summary>
     [Theory]
     [InlineData(true)]
