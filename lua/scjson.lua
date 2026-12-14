@@ -87,6 +87,7 @@ local ALWAYS_KEEP = {
 }
 
 local KEEP_EMPTY_STRING_KEYS = {
+    delay = true,
     expr = true,
     cond = true,
     event = true,
@@ -212,9 +213,6 @@ local function element_to_map(node)
     if node.tag == 'send' then
         if map.type_value == nil then
             map.type_value = 'scxml'
-        end
-        if map.delay == nil then
-            map.delay = '0s'
         end
     end
     if node.tag == 'invoke' then

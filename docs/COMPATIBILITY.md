@@ -56,7 +56,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Go | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Full parity failed (including missing state order and help text, XInclude and other parity differences). |
 | Java | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Full parity failed (including missing state order and help text, invalid XInclude XML and other parity differences). |
 | C# | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Full parity failed (including missing state order and help text, XInclude and other parity differences). |
-| Lua | converter | pending (registered INV-6 exception) | — |
+| Lua | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Full parity failed (including missing metadata, invalid XInclude XML and variable child order, including send param and content). |
 | Swift | converter, binding (`scjson-swift`, then submodule bump) | not yet done (registered INV-6 exception) | — |
 
 Status values, from lowest to highest: "pending", "landed, unverified",
