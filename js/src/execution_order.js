@@ -325,6 +325,9 @@ function restoreOrder(tree, model, writeChart) {
     for (const entry of entries) {
       const key = field(entry.tag.local);
       if (entry.tag.uri !== SCXML) continue;
+      // writeChart already restored each embedded machine. Walking the rebuilt
+      // payload again would pair charts with text or wildcard XML by index.
+      if (payloadParents.has(tag.local) && entry.tag.local === 'content') continue;
       let value = current[key];
       if (key === 'scxml' && current.content) value = current.content;
       const index = counts.get(key) || 0;

@@ -1424,6 +1424,12 @@ function xmlToJson(xmlStr, options = true) {
  * @returns {{result: string, valid: boolean, errors: object[]|null}} Conversion outcome.
  */
 function jsonToXml(jsonStr) {
+  return renderXml(jsonStr, true);
+}
+
+// Assemble all nested charts before inserting comments. Recursive rendering
+// otherwise drops document-level siblings and duplicates inner comments.
+function renderXml(jsonStr, emitComments) {
   const builder = new XMLBuilder({
     ignoreAttributes: false,
     format: true,
@@ -1668,15 +1674,13 @@ function jsonToXml(jsonStr) {
   let xmlOut = builder.build({ scxml: cleaned });
   if (orderedModel) {
     const tree = execution.parse(xmlOut);
-    execution.restoreOrder(tree, orderedModel, child => jsonToXml(JSON.stringify(child)).result);
+    execution.restoreOrder(tree, orderedModel, child => renderXml(JSON.stringify(child), false).result);
     xmlOut = execution.serialize(tree);
   }
-  // CONV-F post-pass: inject leading XML comments for every model element
-  // with a non-empty help_text array. ``obj`` (the input model) is the
-  // source of truth for help_text; the XMLBuilder above already stripped
-  // it via the ``nk === 'help_text'`` guard.
+  // CONV-F addresses use the original content wrappers, before flattenContent.
+  if (!emitComments) return { result: xmlOut, valid, errors };
   try {
-    xmlOut = injectHelpTextCommentsIntoXml(xmlOut, obj);
+    xmlOut = injectHelpTextCommentsIntoXml(xmlOut, orderedModel || obj);
   } catch (_postPassErr) {
     // Best-effort: emit existing XML if injection fails.
   }

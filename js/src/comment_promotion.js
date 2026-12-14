@@ -638,6 +638,18 @@ function extractHelpTextFromXml(xmlStr) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Mixed content stores embedded charts under a second content key.
+ * Only typed chart objects consume SCXML sibling indexes. Text and
+ * opaque XML (even an extension named scxml) have separate identities.
+ */
+function embeddedCharts(block) {
+  const parts = Array.isArray(block.content) ? block.content : [block.content];
+  return parts.filter(part =>
+    part && typeof part === 'object' && !Array.isArray(part) && !part.qname
+  );
+}
+
+/**
  * Locate a child by ``(local_tag, index)`` segment on a JS model object.
  *
  * Handles both array-shaped collections and singleton transition fields
@@ -651,6 +663,9 @@ function extractHelpTextFromXml(xmlStr) {
  */
 function resolveChild(parent, parentTag, tag, index) {
   if (parent === null || typeof parent !== 'object') return null;
+  if (parentTag === 'content' && tag === 'scxml') {
+    return embeddedCharts(parent)[index] ?? null;
+  }
   const attr = modelAttrForTag(tag);
   const coll = parent[attr];
   if (coll === undefined || coll === null) return null;
@@ -745,6 +760,12 @@ function collectHelpTextAddresses(node, address, out) {
     if (attr === 'other_attributes') continue;
     if (attr.startsWith('@_')) continue;
     if (attr.endsWith('_attribute')) continue;
+    if (attr === 'content' && address[address.length - 1][0] === 'content') {
+      embeddedCharts(node).forEach((chart, index) => {
+        collectHelpTextAddresses(chart, address.concat([['scxml', index]]), out);
+      });
+      continue;
+    }
     // Skip scalar attributes; only objects/arrays-of-objects are XML
     // children we care about for addressing.
     const tag = Object.prototype.hasOwnProperty.call(reverseTagMap, attr)
@@ -886,11 +907,8 @@ function injectHelpTextCommentsIntoXml(xmlStr, model) {
       const prev = parent[indexInParent - 1];
       if (isTextNode(prev)) {
         const t = textBody(prev);
-        if (/\n/.test(t)) {
-          leadingWhitespace = '\n' + t.split('\n').pop();
-        } else {
-          leadingWhitespace = t;
-        }
+        // A preceding mixed-content text node is payload, not indentation.
+        if (!t.trim()) leadingWhitespace = t.match(/(?:\n)?[^\n]*$/)[0];
       }
     }
     const insertion = [];

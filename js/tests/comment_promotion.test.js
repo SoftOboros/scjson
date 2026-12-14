@@ -84,6 +84,82 @@ function roundTrip(xml) {
   return [JSON.parse(js), xmlOut];
 }
 
+describe('CONV-F embedded chart documentation', () => {
+  const inline = '<scxml ' + SCXML_NS + ' version="1.0"><state id="s"><invoke><content>' +
+    '<!--NESTED--><scxml version="1.0"><!--INSIDE--><final id="f"/></scxml>' +
+    '<!--WRAPPER--></content></invoke></state></scxml>';
+
+  test('intake distinguishes wrapper, chart and descendant', () => {
+    const block = convert(inline).state[0].invoke[0].content[0];
+    expect(block.help_text).toEqual(['WRAPPER']);
+    expect(block.content[0].help_text).toEqual(['NESTED']);
+    expect(block.content[0].final[0].help_text).toEqual(['INSIDE']);
+  });
+
+  test.each([true, false])('direct export injects each entry once with wrapper help = %s', withHelp => {
+    const block = {
+      content: [{
+        version: 1, datamodel_attribute: 'null',
+        help_text: ['NESTED', 'SECOND'],
+        final: [{ id: 'f', help_text: ['INSIDE'] }],
+      }],
+    };
+    if (withHelp) block.help_text = ['WRAPPER'];
+    const chart = {
+      version: 1, datamodel_attribute: 'null',
+      state: [{ id: 's', invoke: [{ content: [block] }] }],
+    };
+    const { result } = jsonToXml(JSON.stringify(chart));
+    expect(result).toMatch(/<!--NESTED-->\s*<!--SECOND-->\s*<scxml\b/);
+    expect(result).toMatch(/<!--INSIDE-->\s*<final\b/);
+    if (withHelp) expect(result).toMatch(/<!--WRAPPER-->\s*<content\b/);
+    expect(result.match(/<!--/g)).toHaveLength(withHelp ? 4 : 3);
+    const back = convert(result).state[0].invoke[0].content[0];
+    expect(back.content[0].help_text).toEqual(['NESTED', 'SECOND']);
+    expect(back.content[0].final[0].help_text).toEqual(['INSIDE']);
+    expect(back.help_text).toEqual(block.help_text);
+  });
+
+  test.each([
+    ['text', 'text'],
+    ['<scxml xmlns="urn:opaque">opaque</scxml>', { qname: '{urn:opaque}scxml', text: 'opaque' }],
+  ])('round-trips ordered sibling machines after %s', (prefix, expected) => {
+    const xml = '<scxml ' + SCXML_NS + ' version="1.0"><state id="s"><invoke><content>' + prefix +
+      '<!--first--><scxml version="1.0"><state id="a"/></scxml>' +
+      '<!--second--><scxml version="1.0"><!--inside--><final id="b"/><state id="c"/></scxml>' +
+      '</content></invoke></state></scxml>';
+    const [doc, emitted] = roundTrip(xml);
+    const parts = doc.state[0].invoke[0].content[0].content;
+    expect(parts).toHaveLength(3);
+    expect(parts[0]).toEqual(expected);
+    expect(parts[1]).toMatchObject({ help_text: ['first'], state: [{ id: 'a' }] });
+    expect(parts[2]).toMatchObject({
+      help_text: ['second'], state_order: ['final', 'state'],
+      final: [{ id: 'b', help_text: ['inside'] }], state: [{ id: 'c' }],
+    });
+    expect(emitted.match(/<!--/g)).toHaveLength(3);
+    expect(convert(emitted).state[0].invoke[0].content[0].content).toEqual(parts);
+  });
+
+  test('only typed charts consume indexes in mixed content', () => {
+    const xml = '<scxml ' + SCXML_NS + '><state><invoke><content>text' +
+      '<scxml xmlns="urn:opaque"><!--hidden--><final/></scxml>' +
+      '<!--first--><scxml version="1.0"/><!--second--><scxml version="1.0"/>' +
+      '</content></invoke></state></scxml>';
+    const { addressMap, cleanedXml } = extractHelpTextFromXml(xml);
+    const parts = ['text', { qname: '{urn:opaque}scxml' }, { version: 1 }, { version: 1 }];
+    const model = { state: [{ invoke: [{ content: [{ content: parts }] }] }] };
+    attachHelpTextToModel(model, addressMap);
+    expect(parts[1].help_text).toBeUndefined();
+    expect(parts[2].help_text).toEqual(['first']);
+    expect(parts[3].help_text).toEqual(['second']);
+    const emitted = injectHelpTextCommentsIntoXml(cleanedXml, model);
+    expect(emitted).toMatch(/<!--first-->\s*<scxml\b/);
+    expect(emitted).toMatch(/<!--second-->\s*<scxml\b/);
+    expect(emitted.match(/<!--/g)).toHaveLength(2);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Repair / emit-safe helpers.
 // ---------------------------------------------------------------------------
