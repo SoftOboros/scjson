@@ -363,8 +363,7 @@ func elementToMap(elem *etree.Element, includeOptional, promote bool, own []inte
 			if renamed, ok := renameChildKeys[key]; ok {
 				key = renamed
 			}
-			// Follow the Python address boundary at charts embedded in content.
-			childPromotes := collect && child.Tag != "scxml"
+			childPromotes := collect && !foreign && (child.Tag != "scxml" || elem.Tag == "content")
 			if !childPromotes {
 				pending = nil
 			}

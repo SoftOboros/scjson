@@ -13,6 +13,27 @@ import (
 	"testing"
 )
 
+// TestInlineChartDocumentation checks the wrapper and both inner owners twice.
+func TestInlineChartDocumentation(t *testing.T) {
+	source := `<scxml><state id="s"><invoke><content><!--chart--><scxml><!--inner--><final id="f"/></scxml><!--wrapper--></content></invoke></state></scxml>`
+	for pass := 0; pass < 2; pass++ {
+		wire, err := xmlToJSON(source, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source, err = jsonToXML(wire)
+		if err != nil || strings.Count(source, "<!--") != 3 {
+			t.Fatal(source, err)
+		}
+		compact := strings.Join(strings.Fields(source), "")
+		for _, pair := range []string{"<!--wrapper--><content", "<!--chart--><scxml", "<!--inner--><final"} {
+			if !strings.Contains(compact, pair) {
+				t.Fatal(source)
+			}
+		}
+	}
+}
+
 // TestDocumentation checks the owner and occurrence of each comment.
 func TestDocumentation(t *testing.T) {
 	for _, omit := range []bool{true, false} {
