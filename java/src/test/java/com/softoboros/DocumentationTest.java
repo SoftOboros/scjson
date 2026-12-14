@@ -16,6 +16,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DocumentationTest {
     @Test
+    void preservesInlineChartDocumentation() throws Exception {
+        String xml = "<scxml><state id=\"s\"><invoke><content><!--chart--><scxml><!--inner--><final id=\"f\"/></scxml><!--wrapper--></content></invoke></state></scxml>";
+        for (int pass = 0; pass < 2; pass++) {
+            xml = ScjsonConverter.jsonToXml(ScjsonConverter.xmlToJson(xml));
+            String compact = xml.replaceAll("\\s+", "");
+            assertTrue(compact.contains("<!--wrapper--><content"), xml);
+            assertTrue(compact.contains("<!--chart--><scxml"), xml);
+            assertTrue(compact.contains("<!--inner--><final"), xml);
+            assertEquals(3, xml.split("<!--").length - 1);
+        }
+    }
+
+    @Test
     void preservesCommentsOnRepeatedOccurrences() throws Exception {
         String json = ScjsonConverter.xmlToJson("<!--root--><scxml><!-- first --><!--second--><state id=\"s\"><!-- a --><onentry><!-- b --><log/><raise event=\"next\"/><!-- c --><log/></onentry><!-- tail --></state><script><!--ignore-->run()</script></scxml><!--after-->");
         var root = new ObjectMapper().readTree(json);

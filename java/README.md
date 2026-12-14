@@ -63,9 +63,9 @@ This uses `ScxmlRunner` under the hood and requires the Apache Commons SCXML lib
 ## Documentation and XInclude
 
 The converter imports authoring comments as ordered `help_text` arrays and emits
-one leading comment per entry. It follows the current Python reference for
-embedded charts inside `content`, where comment promotion stops. Keep the
-original XML if you need those comments or exact lexical placement.
+one leading comment per entry. A `content` wrapper, an embedded SCXML chart
+and the chart's elements each keep their own documentation. Keep the
+original XML if you need exact lexical placement.
 
 XInclude uses preserve mode. The converter keeps unresolved directives in
 `other_element` with expanded names and does not read the referenced files.

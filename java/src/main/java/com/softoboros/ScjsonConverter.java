@@ -268,8 +268,7 @@ public final class ScjsonConverter {
                 } else if (!foreign && SCXML_ELEMENTS.contains(childName)) {
                     ChildOrder.checkMarker(name, childName, result.containsKey("else_value"));
                     if (ChildOrder.kinds(field).contains(childName)) order.add(childName);
-                    // Match the Python address boundary at embedded charts inside content.
-                    boolean childPromotes = collect && !"scxml".equals(childName);
+                    boolean childPromotes = collect && (!"scxml".equals(childName) || "content".equals(name));
                     Map<String, Object> converted = elementToMap(childElement,
                             childPromotes ? pending : List.of(), childPromotes);
                     pending.clear();
