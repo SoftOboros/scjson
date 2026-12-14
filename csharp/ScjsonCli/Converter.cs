@@ -109,6 +109,7 @@ public static class Converter
         }
 
         var map = ElementToMap(root);
+        Documentation.Flush(Documentation.Comments(document.Nodes().OfType<XComment>()), map);
         CollapseWhitespace(map);
         if (omitEmpty)
         {
@@ -131,7 +132,7 @@ public static class Converter
             throw new ArgumentException("JSON input cannot be empty", nameof(jsonStr));
         }
 
-        var token = JsonConvert.DeserializeObject(jsonStr) ?? throw new InvalidOperationException("Unable to parse JSON input.");
+        var token = JsonConvert.DeserializeObject(jsonStr, new JsonSerializerSettings { DateParseHandling = DateParseHandling.None }) ?? throw new InvalidOperationException("Unable to parse JSON input.");
         var normalized = Normalize(token) as Dictionary<string, object?> ?? new Dictionary<string, object?>();
 
         if (omitEmpty)
@@ -141,6 +142,7 @@ public static class Converter
 
         var element = MapToElement("scxml", normalized);
         var document = new XDocument(new XDeclaration("1.0", "utf-8", null), element);
+        Documentation.Emit(document);
         return document.ToString(SaveOptions.DisableFormatting);
     }
 
@@ -169,7 +171,7 @@ public static class Converter
     /// </summary>
     /// <param name="element">Element to convert.</param>
     /// <returns>Dictionary representation.</returns>
-    private static Dictionary<string, object?> ElementToMap(XElement element)
+    private static Dictionary<string, object?> ElementToMap(XElement element, bool promote = true)
     {
         var map = new Dictionary<string, object?>(StringComparer.Ordinal);
 
@@ -230,6 +232,8 @@ public static class Converter
 
         var field = ChildOrder.Field(element.Name.LocalName);
         var order = new List<string>();
+        var pending = new List<string>();
+        var own = new List<string>();
         var textItems = new List<string>();
         foreach (var node in element.Nodes())
         {
@@ -238,6 +242,11 @@ public static class Converter
                 var childName = child.Name.LocalName;
                 bool foreign = child.Name.Namespace != ScxmlNamespace
                     && (child.Name.Namespace != XNamespace.None || element.Name.Namespace != XNamespace.None);
+                if (foreign || !ScxmlElements.Contains(childName))
+                {
+                    own.AddRange(pending);
+                    pending.Clear();
+                }
                 if (field == "execution_order" && (foreign || !ScxmlElements.Contains(childName)))
                 {
                     string token = "{" + child.Name.NamespaceName + "}" + childName;
@@ -250,7 +259,11 @@ public static class Converter
                 {
                     ChildOrder.CheckMarker(element.Name.LocalName, childName, map.ContainsKey("else_value"));
                     if (ChildOrder.Kinds(field).Contains(childName)) order.Add(childName);
-                    var converted = ElementToMap(child);
+                    // Python's address resolver stops at an embedded chart in a content payload.
+                    bool childPromotes = promote && childName != "scxml" && element.Name.LocalName is not ("script" or "data");
+                    var converted = ElementToMap(child, childPromotes);
+                    if (childPromotes) Documentation.Flush(pending, converted);
+                    else pending.Clear();
                     var targetKey = childName switch
                     {
                         "if" => "if_value",
@@ -279,15 +292,24 @@ public static class Converter
                 }
                 else
                 {
-                    AppendChild(map, "content", AnyElementToValue(child));
+                    var key = child.Name == XName.Get("include", "http://www.w3.org/2001/XInclude") ? "other_element" : "content";
+                    AppendChild(map, key, AnyElementToValue(child));
                 }
             }
             else if (node is XText text && !string.IsNullOrWhiteSpace(text.Value))
             {
+                own.AddRange(pending);
+                pending.Clear();
                 textItems.Add(text.Value);
+            }
+            else if (promote && node is XComment comment && element.Name.LocalName is not ("script" or "data"))
+            {
+                pending.AddRange(Documentation.Comments([comment]));
             }
         }
 
+        own.AddRange(pending);
+        Documentation.Flush(own, map);
         if (order.Distinct().Count() > 1) map[field] = order;
         foreach (var text in textItems)
         {
@@ -349,7 +371,7 @@ public static class Converter
         var map = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["qname"] = element.Name.ToString(),
-            ["text"] = element.Value ?? string.Empty,
+            ["text"] = string.Concat(element.Nodes().OfType<XText>().Select(t => t.Value)),
         };
 
         var attributes = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -455,7 +477,7 @@ public static class Converter
             case Dictionary<string, object?> map:
                 foreach (var childKey in map.Keys.ToList())
                 {
-                    if (ChildOrder.Fields.Contains(childKey)) continue;
+                    if (childKey == "help_text" || ChildOrder.Fields.Contains(childKey)) continue;
                     if (ChildOrder.Keep(map, childKey))
                     {
                         if (map[childKey] is List<object?> items)
@@ -524,7 +546,7 @@ public static class Converter
         {
             foreach (var pair in attributes)
             {
-                var resolved = ResolveElementName(pair.Key, new Dictionary<string, object?>());
+                var resolved = CreateXName(pair.Key);
                 var attrValue = JoinTokens(pair.Value);
                 if (!string.IsNullOrEmpty(attrValue))
                 {
@@ -535,6 +557,11 @@ public static class Converter
 
         foreach (var (key, value) in ChildOrder.Entries(name, map))
         {
+            if (key == "help_text")
+            {
+                Documentation.Annotate(element, value);
+                continue;
+            }
             if (key is "qname" or "text" or "attributes")
             {
                 continue;
