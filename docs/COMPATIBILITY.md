@@ -27,11 +27,11 @@ Status tiers:
 | JavaScript | Parity | Passes tutorial corpus after normalisation. |
 | Ruby | Parity | Passes tutorial corpus after normalisation. |
 | Rust | Parity | Passes tutorial corpus after normalisation. |
-| Java | Parity | Uses the [SCION](https://www.npmjs.com/package/scion) reference runner; passes tutorial corpus after normalisation. |
+| Java | — | Parity claim withdrawn pending fixes. At `b9d74cd`, 460 JSON and 456 XML tutorial comparisons failed, plus five focused comparisons. The SCION execution proxy does not establish conversion parity. |
 | Go | Beta | CLI stabilised; parity audit in progress. |
 | Swift | Beta | CLI stabilised; parity audit in progress. |
 | C# | Beta | CLI stabilised; parity audit in progress. |
-| Lua | Experimental | Minimal subset converter. |
+| Lua | Experimental | [LUA-CONV-G6](concepts/CONV-I-LUA-PARITY-AUDIT.md) ran under Lua 5.4 and failed all 920 admitted tutorial comparisons at `b9d74cd`. |
 
 PPTX import and export have their own conformance matrix. All nine maintained
 implementations have local exchange and copied-fragment evidence. Installed

@@ -135,7 +135,7 @@ CONV-INV-3 ("Token attributes such as transition `target` and state/root
 `initial` MUST be split into arrays where the schema marks token lists").
 No action needed.
 
-### L8: Harness wiring exists but is unconfirmed live
+### L8: Harness wiring confirmed, parity failing
 
 `py/uber_test.py` already has a `LANG_CMDS["lua"]` entry pointing at
 `lua/bin/scjson` directly (no build step required, unlike Go/C#/Swift), so
@@ -153,7 +153,7 @@ tracked as LUA-CONV-G6 (Section 4), not folded into L1-L5 above.
 | LUA-CONV-G3 | Accept | Add SCXML comment promotion (L3), mirroring `py/scjson/comment_promotion.py` / `js/src/comment_promotion.js` pre/post-pass structure per CONV-F and CONV-INV-8 (deterministic across Python and JavaScript; Lua would be a third implementation and MUST match the same promoted-value semantics, not invent its own). |
 | LUA-CONV-G4 | Accept | Add XInclude preserve-mode handling at minimum (L4); resolve-mode MAY be deferred to a follow-up gate if preserve-mode alone unblocks corpus parity. |
 | LUA-CONV-G5 | Accept | Expand `lua/tests/scjson_spec.lua` to cover nested states, `parallel`/`history`/`invoke`/`finalize`, `datamodel`/`data`, `donedata`, and `send`/`param` (L5) before any tier change is claimed in `docs/COMPATIBILITY.md`. |
-| LUA-CONV-G6 | Defer | Live confirmation via `python py/uber_test.py -l lua` against the tutorial corpus. Blocked on Lua 5.4 + `luaexpat` + `dkjson` runtime availability (not present in this audit's environment; no Docker fallback either). Whoever picks up LUA-CONV-G1..G5 implementation MUST also run this gate before claiming any status-tier change. |
+| LUA-CONV-G6 | Run, failing | At `b9d74cd`, Lua 5.4.6 on offline docker-vm failed 460 JSON and 460 XML comparisons on 460 admitted tutorials. All six focused comparisons failed. Rerun after G1–G5 before any tier change. |
 
 Registration policy: **Specification Required** — these are CONV-I
 sub-gates, not new frozen invariants; a PR-level note updating this table's
@@ -171,9 +171,9 @@ Accepted as CONV-I Lua backlog (converter-parity prerequisite for EXEC-J):
 - LUA-CONV-G4 XInclude preserve-mode support (resolve-mode may follow).
 - LUA-CONV-G5 expanded test corpus covering nested/compound constructs.
 
-Deferred (blocked on environment, not scope):
+Open after the live run on December 13, 2026
 
-- LUA-CONV-G6 live `uber_test.py -l lua` confirmation pass.
+- LUA-CONV-G6 ran and failed. Runtime availability no longer blocks the test.
 
 Not gaps (verified correct, no backlog item):
 
@@ -205,6 +205,8 @@ Out of scope for this audit (belongs to EXEC-J, not CONV-I):
 - `py/uber_test.py` (`LANG_CMDS["lua"]` entry)
 
 ## Section 7. Change Log
+
+- 2026-12-14. Recorded the live Step 5 results in G6. G1–G5 remain open. See the Softoboros MLS evidence under `scjson-combined-release-2026-12-12/step5-2026-12-13/`, including `lua-suite.log` and `lua-bulk.log`.
 
 - 2026-07-05: Initial Lua converter-parity audit. Six findings (L1-L5, L8)
   plus two confirmed non-gaps (L6, L7); six CONV-I sub-gates opened

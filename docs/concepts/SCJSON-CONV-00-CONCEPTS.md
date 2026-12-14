@@ -773,8 +773,9 @@ Output:
   code-level review (no Lua runtime was available to run `uber_test.py -l
   lua` live) finding Lua has no `other_attributes`/`other_element`, no
   `help_text`, no SCXML comment promotion, and no XInclude handling, plus
-  minimal test coverage — six sub-gates opened (LUA-CONV-G1..G6), one
-  deferred on runtime availability.
+  minimal test coverage. Six sub-gates opened (LUA-CONV-G1..G6). G6 was
+  initially deferred and ran under Lua 5.4 at `b9d74cd`. All 920 admitted
+  tutorial comparisons failed. See the audit for the live follow-up.
 
 Dependencies: CONV-E, CONV-F, and CONV-H.
 

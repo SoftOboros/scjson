@@ -73,13 +73,12 @@ climb — converter parity, then engine parity — not engine work alone.
   `docs/concepts/CONV-I-LUA-PARITY-AUDIT.md` (2026-07-05): no
   `other_attributes`/`other_element`, no `help_text`, no SCXML comment
   promotion, no XInclude handling, and minimal test coverage
-  (LUA-CONV-G1..G5). This was a static code review — no Lua runtime was
-  available in the auditing environment, so the live `uber_test.py -l lua`
-  corpus run (LUA-CONV-G6) is deferred, not done. Treat G1-G5 as real but
-  unconfirmed-by-execution until G6 lands.
+  (LUA-CONV-G1..G5). The original environment lacked Lua. The subsequent
+  live G6 run on offline docker-vm at `b9d74cd` failed all 920 admitted
+  tutorial comparisons and six focused comparisons. G1–G5 remain open.
 - [ ] Land LUA-CONV-G1 through LUA-CONV-G5 (see the audit doc's Section 4
   gate table) in the Lua converter.
-- [ ] Run LUA-CONV-G6 (`python py/uber_test.py -l lua` against the tutorial
+- [ ] Rerun LUA-CONV-G6 (`python py/uber_test.py -l lua` against the tutorial
   corpus, on a machine/CI with Lua 5.4 + `luaexpat` + `dkjson` available)
   once G1-G5 land, to confirm the audit's static findings and close the
   loop before claiming converter parity.
