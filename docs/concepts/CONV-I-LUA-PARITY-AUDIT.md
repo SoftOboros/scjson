@@ -150,7 +150,7 @@ tracked as LUA-CONV-G6 (Section 4), not folded into L1-L5 above.
 |------|----------|-----------|
 | LUA-CONV-G1 | Partial | Add `other_attributes`/`other_element` structural support (L1), matching the schema shape rather than flattening unknowns into top-level keys or folding them into `content`. |
 | LUA-CONV-G2 | Landed | Ordered `help_text` arrays import and export as comments. Malformed lists fail before pruning. |
-| LUA-CONV-G3 | Matches Python corpus, embedded chart defect open | Add SCXML comment promotion (L3), mirroring `py/scjson/comment_promotion.py` / `js/src/comment_promotion.js` pre/post-pass structure per CONV-F and CONV-INV-8 (deterministic across Python and JavaScript; Lua would be a third implementation and MUST match the same promoted-value semantics, not invent its own). |
+| LUA-CONV-G3 | Matches Python on both corpora including embedded charts | Add SCXML comment promotion (L3), mirroring `py/scjson/comment_promotion.py` / `js/src/comment_promotion.js` pre/post-pass structure per CONV-F and CONV-INV-8 (deterministic across Python and JavaScript; Lua would be a third implementation and MUST match the same promoted-value semantics, not invent its own). |
 | LUA-CONV-G4 | Preserve mode landed | Expanded names, unresolved hrefs and fallback content round-trip. Resolution remains deferred. Grouped fields do not encode arbitrary include positions among states. |
 | LUA-CONV-G5 | Accept | Expand `lua/tests/scjson_spec.lua` to cover nested states, `parallel`/`history`/`invoke`/`finalize`, `datamodel`/`data`, `donedata`, and `send`/`param` (L5) before any tier change is claimed in `docs/COMPATIBILITY.md`. |
 | LUA-CONV-G6 | Corpus passed, rerun after remaining gates | At `b9d74cd`, Lua 5.4.6 on offline docker-vm failed 460 JSON and 460 XML comparisons on 460 admitted tutorials. All six focused comparisons failed. After the ordering repair, 456 JSON and 456 XML tutorial comparisons and four focused comparisons still failed. The documentation and include repair passed all 920 admitted tutorial and six focused comparisons. Rerun after G1–G5 before any tier change. |
@@ -166,10 +166,9 @@ LUA-CONV-G1 through LUA-CONV-G6 all land.
 Remaining CONV-I Lua prerequisites for EXEC-J
 
 - LUA-CONV-G1 other_attributes/other_element structural support.
-- LUA-CONV-G3 follow-up on embedded chart comments omitted by the Python reference.
 - LUA-CONV-G5 expanded test corpus covering nested/compound constructs.
 
-LUA-CONV-G2 and preserve-mode G4 landed. G6 passed the current corpus. Repeat it when the remaining prerequisites land.
+LUA-CONV-G2, G3 and preserve-mode G4 landed. G6 passed the current corpus. Repeat it when the remaining prerequisites land.
 
 Not gaps (verified correct, no backlog item):
 
@@ -201,6 +200,8 @@ Out of scope for this audit (belongs to EXEC-J, not CONV-I):
 - `py/uber_test.py` (`LANG_CMDS["lua"]` entry)
 
 ## Section 7. Change Log
+
+- 2026-12-14. The coordinated CONV-F repair restored 23 comment lists in 21 tutorials. Direct export, re-import, raw owner checks and 926 comparisons passed on Lua 5.4.6. See `scjson-combined-release-2026-12-12/embedded-comments-2026-12-14/`. Relative XInclude placement remains open.
 
 - 2026-12-14. LuaExpat callbacks now preserve leading documentation. Unresolved XInclude retains the chart root, namespace and fallback. The offline Lua 5.4.6 run passed both corpora and repeated process checks. The Python compatibility boundary omits 23 embedded comment paths in 21 tutorials. See the MLS evidence under `scjson-combined-release-2026-12-12/help-xinclude-2026-12-14/`.
 

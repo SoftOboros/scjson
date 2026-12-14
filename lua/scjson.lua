@@ -243,14 +243,15 @@ local function parse_document(xml)
             tag = tag or name
             local uri = child.scope[prefix or '']
             local typed = SCXML_ELEMS[tag] and (uri == SCXML_NS or (not prefix and not uri))
-            -- The canonical reader stops promotion at embedded charts.
-            if tag == 'scxml' and typed then
+            child.is_content = typed and tag == 'content'
+            local eligible = parent == document or tag ~= 'scxml' or parent.is_content
+            if typed and not eligible then
                 parent.pending = nil
             else
                 flush(parent, typed and child or parent)
             end
             child.collect = typed and tag ~= 'script' and tag ~= 'data'
-                and (parent == document or (parent.collect and tag ~= 'scxml'))
+                and (parent == document or (parent.collect and eligible))
             parent[#parent + 1] = child
             stack[#stack + 1] = child
         end,

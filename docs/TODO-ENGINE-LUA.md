@@ -79,10 +79,11 @@ climb — converter parity, then engine parity — not engine work alone.
   reduced this to 912 tutorial and four focused failures. Executable
   extension ordering covers only part of G1.
 - [x] Implement ordered help text and unresolved XInclude preservation
-  (G2 and preserve-mode G4). Comment promotion matches Python on the
-  measured corpus, including its known embedded chart omissions.
+  (G2 and preserve-mode G4).
+- [x] Restore embedded chart documentation (G3). The measured corpus
+  matches Python on 975 lists including 23 previously omitted lists.
 - [x] Verify G6 on the current corpus. All 920 admitted tutorial and six
-  focused comparisons passed. G1, the G3 follow-up and G5 remain open.
+  focused comparisons passed. G1 and G5 remain open.
 - [ ] Land LUA-CONV-G1 through LUA-CONV-G5 (see the audit doc's Section 4
   gate table) in the Lua converter.
 - [ ] Rerun LUA-CONV-G6 (`python py/uber_test.py -l lua` against the tutorial

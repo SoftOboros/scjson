@@ -186,6 +186,19 @@ describe('documentation and XInclude', function()
         end
     end)
 
+    it('preserves inline chart documentation through two passes', function()
+        local xml = [[<scxml><state id="s"><invoke><content><!--chart--><scxml><!--inner--><final id="f"/></scxml><!--wrapper--></content></invoke></state></scxml>]]
+        for _ = 1, 2 do
+            xml = scjson.json_to_xml(scjson.xml_to_json(xml))
+            local compact = xml:gsub('%s+', '')
+            for _, pair in ipairs({'<!--wrapper--><content', '<!--chart--><scxml', '<!--inner--><final'}) do
+                assert.is.truthy(compact:find(pair, 1, true))
+            end
+            local _, count = xml:gsub('<!%-%-', '')
+            assert.are.equal(3, count)
+        end
+    end)
+
     it('validates and repairs help text before emission', function()
         for _, bad in ipairs({'null', '[null]', '"bad"', '{}'}) do
             assert.has_error(function() scjson.json_to_xml('{"help_text":' .. bad .. '}') end)
