@@ -28,7 +28,7 @@ Status tiers:
 | Ruby | Parity | Passes tutorial corpus after normalisation. |
 | Rust | Parity | Passes tutorial corpus after normalisation. |
 | Java | — | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../java/README.md#documentation-and-xinclude). |
-| Go | Beta | State, region and executable order passed the converter pilot. Help text and XInclude still differ. |
+| Go | Beta | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../go/README.md#documentation-and-xinclude). |
 | Swift | Beta | CLI stabilised; parity audit in progress. |
 | C# | Beta | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../csharp/README.md#documentation-and-xinclude). |
 | Lua | Experimental | [LUA-CONV-G6](concepts/CONV-I-LUA-PARITY-AUDIT.md) remains open. After the ordering repair, 456 JSON and 456 XML tutorial comparisons still failed, plus four focused comparisons. |
@@ -53,7 +53,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | JavaScript | converter, TypeScript binding | landed, verified: `fixSendDefaults` (`js/src/converters.js`) no longer inserts `"0s"`; the published types (`dist/scjsonProps.d.ts`, emitted by `npm run build` from `js/src/scjsonProps.ts`) declare `delay: string \| null`. `uber_test.py --language javascript` reports no `delay` difference (460 tutorial charts, 3 `tests/conv_corpus` charts). Known gap, kept: the tracked legacy `js/types/scjsonProps.d.ts:614` still declares `delay: string;`. Nothing in `js/` references it, and no command regenerates it: the block that rendered it from `scjson_props.ts.jinja2` is commented out (`py/scjson/cli.py:259-262`). Regenerating or removing it is left as a decision | this repository's Windows checkout (`js/tests/converters.test.js`, Jest; `uber_test.py --language javascript`) |
 | Ruby | converter, binding | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Ruby tests, both parity corpora and independent raw checks |
 | Rust | converter, binding (both copies) | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Rust tests, both parity corpora and independent raw checks |
-| Go | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. The ordering pilot passed all four branch re-imports. Full parity still fails on help text and XInclude. |
+| Go | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | Java | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | C# | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | Lua | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Raw order checks passed on 851 mixed owners. Eight fresh runs were byte-identical. Missing help text and XInclude, including invalid XML, still block parity. |

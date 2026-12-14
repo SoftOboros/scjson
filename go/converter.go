@@ -161,9 +161,16 @@ func tokenise(raw string) []interface{} {
 // @param elem *etree.Element - element to serialise.
 // @returns map[string]interface{} - scjson any-element payload.
 func anyElementToValue(elem *etree.Element) map[string]interface{} {
-	node := map[string]interface{}{
-		"qname": elem.Tag,
+	return wildcardValue(elem, elem.Tag == "include" && elem.NamespaceURI() == "http://www.w3.org/2001/XInclude")
+}
+
+// Only the include subtree needs inherited bindings expanded for preservation.
+func wildcardValue(elem *etree.Element, include bool) map[string]interface{} {
+	name := elem.Tag
+	if include {
+		name = extensionName(elem)
 	}
+	node := map[string]interface{}{"qname": name}
 	// accumulate text nodes preserving whitespace
 	if text := strings.TrimSpace(elem.Text()); text != "" {
 		node["text"] = text
@@ -173,6 +180,9 @@ func anyElementToValue(elem *etree.Element) map[string]interface{} {
 	if len(elem.Attr) > 0 {
 		attrs := make(map[string]interface{}, len(elem.Attr))
 		for _, attr := range elem.Attr {
+			if include && (attr.Space == "xmlns" || attr.Space == "" && attr.Key == "xmlns") {
+				continue
+			}
 			name := attr.Key
 			if attr.Space != "" {
 				name = attr.Space + ":" + attr.Key
@@ -183,7 +193,7 @@ func anyElementToValue(elem *etree.Element) map[string]interface{} {
 	}
 	var children []interface{}
 	for _, child := range elem.ChildElements() {
-		children = append(children, anyElementToValue(child))
+		children = append(children, wildcardValue(child, include))
 	}
 	if len(children) > 0 {
 		node["children"] = children
@@ -251,7 +261,9 @@ func ensureScxmlDefaults(tag string, node map[string]interface{}, includeOptiona
 //
 // @param elem *etree.Element - input XML element.
 // @returns map[string]interface{} - scjson object.
-func elementToMap(elem *etree.Element, includeOptional bool) map[string]interface{} {
+func elementToMap(elem *etree.Element, includeOptional, promote bool, own []interface{}) map[string]interface{} {
+	var pending []interface{}
+	collect := promote && elem.Tag != "script" && elem.Tag != "data"
 	node := make(map[string]interface{})
 
 	for _, attr := range elem.Attr {
@@ -312,14 +324,26 @@ func elementToMap(elem *etree.Element, includeOptional bool) map[string]interfac
 	var kinds []interface{}
 	for _, childToken := range elem.Child {
 		switch child := childToken.(type) {
+		case *etree.Comment:
+			if collect {
+				pending = collectHelp(pending, child.Data)
+			}
 		case *etree.Element:
 			foreign := child.NamespaceURI() != scxmlNS && child.NamespaceURI() != elem.NamespaceURI()
+			if foreign || !scxmlElements[child.Tag] {
+				own = append(own, pending...)
+				pending = nil
+			}
 			if field == "execution_order" && (foreign || !scxmlElements[child.Tag]) {
 				extension := anyElementToValue(child)
 				qname := extensionName(child)
 				extension["qname"] = qname
 				appendChild(node, "other_element", extension)
 				kinds = append(kinds, qname)
+				continue
+			}
+			if child.Tag == "include" && child.NamespaceURI() == "http://www.w3.org/2001/XInclude" {
+				appendChild(node, "other_element", anyElementToValue(child))
 				continue
 			}
 			if foreign && orderedKind(field, child.Tag) {
@@ -339,7 +363,13 @@ func elementToMap(elem *etree.Element, includeOptional bool) map[string]interfac
 			if renamed, ok := renameChildKeys[key]; ok {
 				key = renamed
 			}
-			childMap := elementToMap(child, includeOptional)
+			// Follow the Python address boundary at charts embedded in content.
+			childPromotes := collect && child.Tag != "scxml"
+			if !childPromotes {
+				pending = nil
+			}
+			childMap := elementToMap(child, includeOptional, childPromotes, pending)
+			pending = nil
 			ensureScxmlDefaults(child.Tag, childMap, includeOptional)
 
 			targetKey := key
@@ -363,10 +393,15 @@ func elementToMap(elem *etree.Element, includeOptional bool) map[string]interfac
 			if strings.TrimSpace(text) == "" {
 				continue
 			}
+			own = append(own, pending...)
+			pending = nil
 			appendChild(node, "content", text)
 		}
 	}
 
+	if help := append(own, pending...); len(help) > 0 {
+		node["help_text"] = help
+	}
 	captureOrder(node, field, kinds)
 	if markers, ok := node["elseif"].([]interface{}); ok && len(markers) == 1 {
 		node["elseif"] = markers[0]
@@ -630,7 +665,7 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 
 	keys := make([]string, 0, len(obj))
 	for k := range obj {
-		if k == "qname" || k == "text" || k == "attributes" {
+		if k == "help_text" || k == "qname" || k == "text" || k == "attributes" {
 			continue
 		}
 		keys = append(keys, k)
@@ -650,7 +685,7 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 					if strings.HasPrefix(child.kind, "{") {
 						payload["qname"] = child.kind
 					}
-					elem.AddChild(mapToElement(child.kind, payload))
+					addDocumentedChild(elem, child.kind, payload)
 				}
 			}
 		case k == "content":
@@ -712,7 +747,7 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 						continue
 					}
 					if childMap, ok := item.(map[string]interface{}); ok {
-						elem.AddChild(mapToElement(childName, childMap))
+						addDocumentedChild(elem, childName, childMap)
 					} else if text, ok := item.(string); ok {
 						child := etree.NewElement(childName)
 						child.SetText(text)
@@ -724,7 +759,7 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 				if renamed, ok := reverseRenameChildKeys[k]; ok {
 					childName = renamed
 				}
-				elem.AddChild(mapToElement(childName, val))
+				addDocumentedChild(elem, childName, val)
 			case string:
 				if k == "version" {
 					elem.CreateAttr("version", val)
@@ -771,7 +806,7 @@ func appendContentChild(parent *etree.Element, parentName string, item interface
 		if isScxmlLike(val) {
 			childName = "scxml"
 		}
-		parent.AddChild(mapToElement(childName, val))
+		addDocumentedChild(parent, childName, val)
 	}
 }
 
@@ -804,7 +839,13 @@ func xmlToJSON(xmlStr string, omitEmpty bool) (string, error) {
 		return "", err
 	}
 	includeOptional := !omitEmpty
-	data := elementToMap(root, includeOptional)
+	var leading []interface{}
+	for _, token := range doc.Child {
+		if comment, ok := token.(*etree.Comment); ok {
+			leading = collectHelp(leading, comment.Data)
+		}
+	}
+	data := elementToMap(root, includeOptional, true, leading)
 	stripRootTransitions(data)
 	collapseWhitespace(data)
 	result := interface{}(data)
@@ -839,6 +880,9 @@ func jsonToXML(jsonStr string) (string, error) {
 	if data == nil {
 		return "", errors.New("invalid JSON payload")
 	}
+	if err := validateHelp(data); err != nil {
+		return "", err
+	}
 	collapseWhitespace(data)
 	if err := prepareOrders("scxml", data); err != nil {
 		return "", err
@@ -850,6 +894,7 @@ func jsonToXML(jsonStr string) (string, error) {
 	}
 	elem := mapToElement("scxml", data)
 	doc := etree.NewDocument()
+	emitHelp(&doc.Element, data)
 	doc.SetRoot(elem)
 	doc.Indent(2)
 	xmlOut, err := doc.WriteToString()
