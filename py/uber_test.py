@@ -78,6 +78,25 @@ ENGINE_KNOWN_UNSUPPORTED = {
     Path("Tests/python/W3C/Optional/Auto/test578.scxml"),
 }
 
+def _java_command(project: Path) -> list[str]:
+    """Use the exact jar built from this project's literal Maven coordinates."""
+    try:
+        root = ElementTree.parse(project / "pom.xml").getroot()
+    except (OSError, ElementTree.ParseError):
+        return []
+    coordinates = []
+    for key in ("artifactId", "version"):
+        nodes = root.findall(f"{{*}}{key}")
+        if len(nodes) != 1:
+            return []
+        value = (nodes[0].text or "").strip()
+        if not value or "/" in value or "\\" in value or "$" in value:
+            return []
+        coordinates.append(value)
+    jar = project / "target" / ("-".join(coordinates) + ".jar")
+    return ["java", "-cp", str(jar), "com.softobros.ScjsonCli"] if jar.is_file() else []
+
+
 # CLI entrypoints for each language implementation
 LANG_CMDS: dict[str, list[str]] = {
     "python": [sys.executable, "-m", "scjson"],
@@ -87,12 +106,7 @@ LANG_CMDS: dict[str, list[str]] = {
     "go": [str(ROOT / "go" / "scjson")],
     "rust": [str(ROOT / "rust" / "target" / "debug" / "scjson_rust")],
     "swift": [str(ROOT / "swift" / ".build" / "x86_64-unknown-linux-gnu" / "debug" / "scjson-swift")],
-    "java": [
-        "java",
-        "-cp",
-        str(ROOT / "java" / "target" / "scjson-0.3.3-SNAPSHOT.jar"),
-        "com.softobros.ScjsonCli",
-    ],
+    "java": _java_command(ROOT / "java"),
     "csharp": [
         "dotnet",
         str(ROOT / "csharp" / "ScjsonCli" / "bin" / "Debug" / "net8.0" / "ScjsonCli.dll"),
@@ -616,7 +630,9 @@ def main(
     for lang in languages:
         cmd = LANG_CMDS.get(lang)
         if not cmd:
-            print(f"Skipping {lang}: unknown language")
+            if language:
+                raise SystemExit(f"Requested {lang} converter is unavailable")
+            print(f"Skipping {lang}: converter unavailable")
             continue
         env = None
         if lang == "python":
