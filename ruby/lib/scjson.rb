@@ -153,6 +153,11 @@ module Scjson
 
   def scxml_element?(node)
     ns = node.namespace&.href
+    # Legacy charts can be unqualified. A namespace reset inside a qualified
+    # content block instead marks an opaque payload, even if named scxml.
+    if local_name(node) == 'scxml' && local_name(node.parent) == 'content'
+      return false if ns.to_s.empty? && node.parent.namespace&.href == XMLNS
+    end
     SCXML_ELEMENTS.include?(local_name(node)) && (ns.nil? || ns.empty? || ns == XMLNS)
   end
   private_class_method :scxml_element?
@@ -368,15 +373,11 @@ module Scjson
                 when 'raise' then 'raise_value'
                 else child_local
                 end
-          child_map = element_to_hash(child, elem_in_source || local == 'content', elem_in_extension)
-          target_eligible = SCXML_ELEMENTS.include?(child_local) && !elem_in_source && !elem_in_extension
-          if !pending_comments.empty? && local == 'content' && child_local == 'scxml'
-            # Comments inside an inline <content> payload are payload-local,
-            # not authoring metadata for the nested machine.
-          elsif !pending_comments.empty? && target_eligible
+          # CONV-F permits documentation throughout a typed inline machine.
+          opaque_payload = local == 'content' && child_local != 'scxml'
+          child_map = element_to_hash(child, elem_in_source || opaque_payload, elem_in_extension)
+          if !pending_comments.empty? && !elem_in_source && !elem_in_extension
             append_help_text(child_map, pending_comments, prepend: true)
-          elsif !pending_comments.empty? && SCXML_ELEMENTS.include?(local) && !elem_in_source && !elem_in_extension
-            append_help_text(map, pending_comments)
           end
           pending_comments = []
           target_key = if child_local == 'scxml' && local != 'scxml'
@@ -659,23 +660,7 @@ module Scjson
 
       next unless item.is_a?(Hash)
 
-      if parent_name == 'send' && (item.keys - ['help_text']) == ['content']
-        wrap_list(item['help_text']).each do |text|
-          element.add_child(Nokogiri::XML::Comment.new(doc, emit_safe_comment_text(text)))
-        end
-        wrap_list(item['content']).each do |inner|
-          content_element = Nokogiri::XML::Element.new('content', doc)
-          if inner.is_a?(String)
-            content_element.add_child(Nokogiri::XML::Text.new(inner, doc))
-          elsif inner.is_a?(Hash)
-            add_child_element(doc, content_element, 'content', inner)
-          end
-          element.add_child(content_element)
-        end
-        next
-      end
-
-      if parent_name == 'donedata' && (item.keys - ['help_text']) == ['content']
+      if %w[send donedata].include?(parent_name) && (item.keys - ['help_text']) == ['content']
         wrap_list(item['help_text']).each do |text|
           element.add_child(Nokogiri::XML::Comment.new(doc, emit_safe_comment_text(text)))
         end
@@ -684,7 +669,7 @@ module Scjson
           if inner.is_a?(String)
             content_element.add_child(Nokogiri::XML::Text.new(inner, doc))
           elsif inner.is_a?(Hash)
-            add_child_element(doc, content_element, 'content', inner)
+            add_child_element(doc, content_element, scxml_like?(inner) ? 'scxml' : 'content', inner)
           end
         end
         element.add_child(content_element)
