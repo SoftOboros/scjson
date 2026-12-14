@@ -103,3 +103,65 @@ describe('send delay', function()
         assert.is_nil(exported(doc).delay)
     end)
 end)
+
+describe('child order', function()
+    local scjson = require('scjson')
+    local json = require('dkjson')
+
+    it('retains nested sequences and repeated branch payloads', function()
+        local xml = [[<scxml><parallel><parallel id='p'/><state id='s'/></parallel><final/><state><onentry><if cond='a'><raise event='a'/><elseif cond='b'/><log/><elseif cond='c'/><else/><raise event='z'/></if></onentry></state></scxml>]]
+        local wire = scjson.xml_to_json(xml)
+        local root = json.decode(wire)
+        assert.are.equal('parallel,final,state', table.concat(root.state_order, ','))
+        assert.are.equal('parallel,state', table.concat(root.parallel[1].region_order, ','))
+        local branch = root.state[1].onentry[1].if_value[1]
+        assert.are.equal(2, #branch['elseif'])
+        assert.are.equal('raise,elseif,log,elseif,else,raise', table.concat(branch.execution_order, ','))
+        local back = scjson.json_to_xml(wire)
+        assert.is_nil(back:find('_order'))
+        assert.are.equal(wire, scjson.xml_to_json(back))
+    end)
+
+    it('uses structural fallback and stable send grouping regardless of key order', function()
+        local a = '{"final":[{}],"state":[{"id":"a"}]}'
+        local b = '{"state":[{"id":"a"}],"final":[{}]}'
+        local xml = scjson.json_to_xml(a)
+        assert.are.equal(xml, scjson.json_to_xml(b))
+        assert.is_true(xml:find('<state') < xml:find('<final'))
+        local wire = '{"state":[{"id":"a"}],"final":[{}],"state_order":["final","state"]}'
+        xml = scjson.json_to_xml(wire)
+        assert.is_true(xml:find('<final') < xml:find('<state'))
+        xml = scjson.json_to_xml('{"send":[{"content":[{"expr":"b"}],"param":[{"name":"a"}]}]}')
+        assert.is_true(xml:find('<param') < xml:find('<content'))
+        assert.is_nil(scjson.json_to_xml('{"state_order":[]}'):find('_order'))
+    end)
+
+    it('preserves expanded extension names alongside native actions', function()
+        local xml = [[<scxml xmlns:x="urn:test"><onentry><x:log/><raise event="e"/><x:log/></onentry></scxml>]]
+        local wire = scjson.xml_to_json(xml)
+        local entry = json.decode(wire).onentry[1]
+        assert.are.equal('{urn:test}log,raise,{urn:test}log', table.concat(entry.execution_order, ','))
+        local back = scjson.json_to_xml(wire)
+        assert.is.truthy(back:find('<log xmlns="urn:test"'))
+        assert.are.equal(wire, scjson.xml_to_json(back))
+    end)
+
+    it('rejects malformed order before pruning', function()
+        for _, bad in ipairs({
+            '{"state_order":null}',
+            '{"state_order":""}',
+            '{"state_order":[null]}',
+            '{"region_order":[]}',
+            '{"state_order":["other"]}',
+            '{"state_order":[],"state":[{}]}',
+            '{"state_order":["final","final"],"final":[{}]}',
+            '{"parallel":[{"region_order":["final"],"final":[{}]}]}',
+            '{"onentry":[{"execution_order":["else"],"else_value":{}}]}',
+            '{"if_value":[{"execution_order":["else","elseif"],"else_value":{},"elseif":{}}]}',
+            '{"if_value":[{"else_value":[{},{}]}]}',
+            '{"state_order":{}}'
+        }) do
+            assert.has_error(function() scjson.json_to_xml(bad) end)
+        end
+    end)
+end)

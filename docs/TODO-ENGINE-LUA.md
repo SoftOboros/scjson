@@ -75,7 +75,9 @@ climb — converter parity, then engine parity — not engine work alone.
   promotion, no XInclude handling, and minimal test coverage
   (LUA-CONV-G1..G5). The original environment lacked Lua. The subsequent
   live G6 run on offline docker-vm at `b9d74cd` failed all 920 admitted
-  tutorial comparisons and six focused comparisons. G1–G5 remain open.
+  tutorial comparisons and six focused comparisons. The ordering follow-up
+  reduced this to 912 tutorial and four focused failures. Executable
+  extension ordering covers only part of G1. G1–G5 remain open.
 - [ ] Land LUA-CONV-G1 through LUA-CONV-G5 (see the audit doc's Section 4
   gate table) in the Lua converter.
 - [ ] Rerun LUA-CONV-G6 (`python py/uber_test.py -l lua` against the tutorial

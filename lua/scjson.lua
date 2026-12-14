@@ -28,7 +28,7 @@ local function is_array(value)
     end
     local n = #value
     if n == 0 then
-        return value[1] ~= nil
+        return (getmetatable(value) or {}).__jsontype == 'array'
     end
     for i = 1, n do
         if value[i] == nil then
@@ -36,6 +36,140 @@ local function is_array(value)
         end
     end
     return true
+end
+
+local SCXML_NS = 'http://www.w3.org/2005/07/scxml'
+local ORDER_FIELD = {
+    scxml = 'state_order', state = 'state_order', parallel = 'region_order',
+    onentry = 'execution_order', onexit = 'execution_order', transition = 'execution_order',
+    ['if'] = 'execution_order', foreach = 'execution_order', finalize = 'execution_order',
+}
+local KINDS = {
+    state_order = { state = true, parallel = true, final = true },
+    region_order = { state = true, parallel = true },
+    execution_order = {
+        raise = true, ['if'] = true, foreach = true, send = true, script = true,
+        assign = true, log = true, cancel = true, ['elseif'] = true, ['else'] = true,
+        other_element = true,
+    },
+}
+local XML_KIND = { if_value = 'if', else_value = 'else', raise_value = 'raise' }
+
+-- Give unsequenced groups a stable order. Explicit lists replace the relevant group.
+local rank = {}
+for i, key in ipairs({
+    'initial', 'history', 'datamodel', 'onentry', 'onexit', 'transition', 'invoke',
+    'state', 'parallel', 'final', 'param', 'content', 'finalize', 'donedata',
+    'raise_value', 'if_value', 'foreach', 'send', 'script', 'assign', 'log',
+    'cancel', 'other_element', 'elseif', 'else_value',
+}) do
+    rank[key] = i
+end
+
+local function sorted_keys(map, grouped)
+    local keys = {}
+    for key in pairs(map) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b)
+        if grouped then
+            local x, y = rank[a] or 0, rank[b] or 0
+            if x ~= y then return x < y end
+        end
+        return a < b
+    end)
+    return keys
+end
+
+-- dkjson otherwise uses pairs for object keys, including nested attribute maps.
+local function order_json(node)
+    if type(node) ~= 'table' then return end
+    if not is_array(node) then
+        setmetatable(node, { __jsontype = 'object', __jsonorder = sorted_keys(node) })
+    end
+    for _, child in pairs(node) do order_json(child) end
+end
+
+local function check_marker(owner, kind, after_else)
+    if (kind == 'elseif' or kind == 'else') and (owner ~= 'if' or after_else) then
+        error('Invalid ' .. kind .. ' on ' .. owner)
+    end
+end
+
+local function ordered_payload(map, key)
+    for field, kinds in pairs(KINDS) do
+        if map[field] ~= nil and kinds[XML_KIND[key] or key] then return true end
+    end
+    return false
+end
+
+-- Preserve explicit nulls in metadata through validation, while retaining the
+-- existing omission of null-valued attributes such as send.delay.
+local function omit_nulls(map)
+    for k, v in pairs(map) do
+        if not KINDS[k] then
+            if v == json.null then map[k] = nil
+            elseif type(v) == 'table' then omit_nulls(v) end
+        end
+    end
+end
+
+-- Collect occurrence queues at this level only. Never reorder a same-kind array.
+local function entries(owner, map)
+    local field = ORDER_FIELD[owner]
+    for key in pairs(KINDS) do
+        if map[key] ~= nil and key ~= field then error(key .. ' on ' .. owner) end
+    end
+    if map['elseif'] or map.else_value then check_marker(owner, 'else', false) end
+    if is_array(map.else_value) and #map.else_value > 1 then error('Multiple else markers') end
+    local order = map[field]
+    if order ~= nil and not is_array(order) then error('Expected array for ' .. field) end
+    local result, queues, insertion = {}, {}, nil
+    for _, key in ipairs(sorted_keys(map, true)) do
+        local value, kind = map[key], XML_KIND[key] or key
+        if order and KINDS[field][kind] then
+            insertion = insertion or (#result + 1)
+            for _, item in ipairs(is_array(value) and value or { value }) do
+                if type(item) ~= 'table' or is_array(item) then error('Expected object for ' .. key) end
+                local token = kind
+                if kind == 'other_element' then
+                    local name = item.qname
+                    if type(name) ~= 'string' or name == '' or name:find('{' .. SCXML_NS .. '}', 1, true) == 1 then
+                        error('Invalid extension name')
+                    end
+                    token = name:sub(1, 1) == '{' and name or '{}' .. name
+                end
+                local queue = queues[token] or { next_index = 1 }
+                queues[token] = queue
+                queue[#queue + 1] = { key, item }
+            end
+        elseif key ~= field then
+            result[#result + 1] = { key, value }
+        end
+    end
+    if order then
+        local after_else = false
+        for i, token in ipairs(order) do
+            local queue = queues[token]
+            if not queue or not queue[queue.next_index] then error('Unknown or excess child in ' .. field) end
+            check_marker(owner, token, after_else)
+            if token == 'else' then after_else = true end
+            table.insert(result, insertion + i - 1, queue[queue.next_index])
+            queue.next_index = queue.next_index + 1
+        end
+        for _, queue in pairs(queues) do
+            if queue[queue.next_index] then error('Missing child in ' .. field) end
+        end
+    end
+    return result
+end
+
+-- LOM retains prefixes. Resolve them in the declaring element's namespace scope.
+local function namespace_scope(node, parent)
+    local scope = setmetatable({}, { __index = parent })
+    for key, value in pairs(node.attr or {}) do
+        if key == 'xmlns' then scope[''] = value
+        elseif type(key) == 'string' and key:sub(1, 6) == 'xmlns:' then scope[key:sub(7)] = value end
+    end
+    return scope
 end
 
 local SCXML_ELEMS = {
@@ -173,7 +307,7 @@ end
 -- Convert an XML element node into the canonical scjson map structure.
 -- @param node table LOM element node
 -- @return table canonical representation
-local function element_to_map(node)
+local function element_to_map(node, scope)
     local map = {}
     local attrs = node.attr or {}
     for k, v in pairs(attrs) do
@@ -224,11 +358,31 @@ local function element_to_map(node)
         end
     end
 
+    local field = ORDER_FIELD[node.tag]
+    local order = {}
     local text_items = {}
     for _, child in ipairs(node) do
         if type(child) == 'table' then
-            local tag = child.tag
-            if SCXML_ELEMS[tag] then
+            local child_scope = namespace_scope(child, scope)
+            local prefix, tag = child.tag:match('^([^:]+):(.+)$')
+            tag = tag or child.tag
+            local uri = child_scope[prefix or '']
+            local foreign = uri ~= SCXML_NS and (uri ~= nil or prefix ~= nil)
+            if field == 'execution_order' and (foreign or not SCXML_ELEMS[tag]) then
+                local token = '{' .. (uri or '') .. '}' .. tag
+                local extension = any_element_to_value(child)
+                extension.qname = token
+                if extension.attributes then
+                    extension.attributes.xmlns = nil
+                    if prefix then extension.attributes['xmlns:' .. prefix] = nil end
+                    if not next(extension.attributes) then extension.attributes = nil end
+                end
+                append_child(map, 'other_element', extension)
+                order[#order + 1] = token
+            elseif not foreign and SCXML_ELEMS[tag] then
+                child.tag = tag
+                check_marker(node.tag, tag, map.else_value ~= nil)
+                if field and KINDS[field][tag] then order[#order + 1] = tag end
                 local key
                 if tag == 'if' then
                     key = 'if_value'
@@ -239,7 +393,7 @@ local function element_to_map(node)
                 else
                     key = tag
                 end
-                local child_map = element_to_map(child)
+                local child_map = element_to_map(child, child_scope)
                 local target_key
                 if tag == 'scxml' and node.tag ~= 'scxml' then
                     target_key = 'content'
@@ -275,6 +429,12 @@ local function element_to_map(node)
         end
     end
 
+    for i = 2, #order do
+        if order[i] ~= order[1] then
+            map[field] = order
+            break
+        end
+    end
     for _, text in ipairs(text_items) do
         append_child(map, 'content', text)
     end
@@ -343,8 +503,16 @@ local function remove_empty(value, key)
             return #value == 0 and not ALWAYS_KEEP[key]
         else
             for k, v in pairs(value) do
-                if remove_empty(v, k) then
-                    value[k] = nil
+                if not KINDS[k] then
+                    if ordered_payload(value, k) then
+                        if is_array(v) then
+                            for _, item in ipairs(v) do remove_empty(item, k) end
+                        else
+                            remove_empty(v, k)
+                        end
+                    elseif remove_empty(v, k) then
+                        value[k] = nil
+                    end
                 end
             end
             return next(value) == nil and not ALWAYS_KEEP[key]
@@ -417,7 +585,8 @@ end
 -- @param map table scjson object
 -- @return table element descriptor with ``name``, ``attributes`` and ``children``
 local function map_to_element(name, map)
-    if name == 'scxml' and type(map) == 'table' and not is_array(map) then
+    local fields = entries(name, map)
+    if name == 'scxml' and not (map.state or map.parallel or map.final or map.state_order) then
         local content = map.content
         if type(content) == 'table' and is_array(content) and #content == 1 and type(content[1]) == 'table' then
             return map_to_element('scxml', content[1])
@@ -427,8 +596,12 @@ local function map_to_element(name, map)
     local elem_name = map.qname or name
     local elem = { name = elem_name, attributes = {}, children = {} }
 
-    if name == 'scxml' then
-        elem.attributes.xmlns = 'http://www.w3.org/2005/07/scxml'
+    local uri, local_name = elem_name:match('^%{([^}]*)%}(.+)$')
+    if uri then
+        elem.name = local_name
+        elem.attributes.xmlns = uri
+    elseif name == 'scxml' then
+        elem.attributes.xmlns = SCXML_NS
     elseif not elem_name:find(':', 1, true) and not elem_name:find('{', 1, true) and not SCXML_ELEMS[elem_name] then
         elem.attributes.xmlns = ''
     end
@@ -445,7 +618,8 @@ local function map_to_element(name, map)
         end
     end
 
-    for k, v in pairs(map) do
+    for _, entry in ipairs(fields) do
+        local k, v = entry[1], entry[2]
         if k == 'qname' or k == 'text' or k == 'attributes' then
             -- handled above
         elseif k == 'content' then
@@ -463,7 +637,7 @@ local function map_to_element(name, map)
                             end
                         elseif type(item) == 'table' then
                             local child_name
-                            if item.state or item.final or item.version or item.datamodel_attribute then
+                            if item.state or item.parallel or item.final or item.version or item.datamodel_attribute then
                                 child_name = 'scxml'
                             else
                                 child_name = 'content'
@@ -473,7 +647,7 @@ local function map_to_element(name, map)
                     end
                 else
                     local child_name
-                    if v.state or v.final or v.version or v.datamodel_attribute then
+                    if v.state or v.parallel or v.final or v.version or v.datamodel_attribute then
                         child_name = 'scxml'
                     else
                         child_name = 'content'
@@ -514,14 +688,7 @@ local function map_to_element(name, map)
                 elem.attributes[k] = tokens
             end
         else
-            local actual = k
-            if k == 'if_value' then
-                actual = 'if'
-            elseif k == 'else_value' then
-                actual = 'else'
-            elseif k == 'raise_value' then
-                actual = 'raise'
-            end
+            local actual = XML_KIND[k] or k
             local tokens = join_tokens(v)
             if tokens then
                 elem.attributes[actual] = tokens
@@ -556,7 +723,8 @@ end
 local function render_element(element, indent)
     indent = indent or ''
     local parts = { indent, '<', element.name }
-    for k, v in pairs(element.attributes) do
+    for _, k in ipairs(sorted_keys(element.attributes)) do
+        local v = element.attributes[k]
         if v ~= nil then
             parts[#parts + 1] = ' '
             parts[#parts + 1] = k
@@ -608,7 +776,7 @@ function scjson.xml_to_json(xml_str, omit_empty)
     if type(root) ~= 'table' or root.tag ~= 'scxml' then
         error('Unsupported document: root element must be <scxml>')
     end
-    local data = element_to_map(root)
+    local data = element_to_map(root, namespace_scope(root))
     collapse_whitespace(data)
     if omit_empty == nil then
         omit_empty = true
@@ -616,6 +784,7 @@ function scjson.xml_to_json(xml_str, omit_empty)
     if omit_empty then
         remove_empty(data, nil)
     end
+    order_json(data)
     local encoded, err = json.encode(data, { indent = '  ' })
     if not encoded then
         error(err)
@@ -632,13 +801,14 @@ function scjson.json_to_xml(json_str, omit_empty)
     if omit_empty == nil then
         omit_empty = true
     end
-    local obj, pos, err = json.decode(json_str, 1, nil)
+    local obj, pos, err = json.decode(json_str, 1, json.null)
     if err then
         error(err)
     end
-    if type(obj) ~= 'table' or is_array(obj) then
+    if obj == json.null or type(obj) ~= 'table' or is_array(obj) then
         error('Expected root object for scjson document')
     end
+    omit_nulls(obj)
     if omit_empty then
         remove_empty(obj, nil)
     end

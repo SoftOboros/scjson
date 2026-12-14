@@ -153,7 +153,7 @@ tracked as LUA-CONV-G6 (Section 4), not folded into L1-L5 above.
 | LUA-CONV-G3 | Accept | Add SCXML comment promotion (L3), mirroring `py/scjson/comment_promotion.py` / `js/src/comment_promotion.js` pre/post-pass structure per CONV-F and CONV-INV-8 (deterministic across Python and JavaScript; Lua would be a third implementation and MUST match the same promoted-value semantics, not invent its own). |
 | LUA-CONV-G4 | Accept | Add XInclude preserve-mode handling at minimum (L4); resolve-mode MAY be deferred to a follow-up gate if preserve-mode alone unblocks corpus parity. |
 | LUA-CONV-G5 | Accept | Expand `lua/tests/scjson_spec.lua` to cover nested states, `parallel`/`history`/`invoke`/`finalize`, `datamodel`/`data`, `donedata`, and `send`/`param` (L5) before any tier change is claimed in `docs/COMPATIBILITY.md`. |
-| LUA-CONV-G6 | Run, failing | At `b9d74cd`, Lua 5.4.6 on offline docker-vm failed 460 JSON and 460 XML comparisons on 460 admitted tutorials. All six focused comparisons failed. Rerun after G1–G5 before any tier change. |
+| LUA-CONV-G6 | Run, failing | At `b9d74cd`, Lua 5.4.6 on offline docker-vm failed 460 JSON and 460 XML comparisons on 460 admitted tutorials. All six focused comparisons failed. After the ordering repair, 456 JSON and 456 XML tutorial comparisons and four focused comparisons still failed. Rerun after G1–G5 before any tier change. |
 
 Registration policy: **Specification Required** — these are CONV-I
 sub-gates, not new frozen invariants; a PR-level note updating this table's
@@ -206,6 +206,7 @@ Out of scope for this audit (belongs to EXEC-J, not CONV-I):
 
 ## Section 7. Change Log
 
+- 2026-12-14. The ordering follow-up reproduced stable XML and JSON across eight fresh Lua 5.4.6 runs. The converter now places executable extensions by expanded name. General wildcard handling, comment promotion, XInclude and wider coverage remain open. See the MLS evidence under `scjson-combined-release-2026-12-12/parity-java-csharp-lua-2026-12-14/`.
 - 2026-12-14. Recorded the live Step 5 results in G6. G1–G5 remain open. See the Softoboros MLS evidence under `scjson-combined-release-2026-12-12/step5-2026-12-13/`, including `lua-suite.log` and `lua-bulk.log`.
 
 - 2026-07-05: Initial Lua converter-parity audit. Six findings (L1-L5, L8)

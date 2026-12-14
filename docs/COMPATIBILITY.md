@@ -31,7 +31,7 @@ Status tiers:
 | Go | Beta | State, region and executable order passed the converter pilot. Help text and XInclude still differ. |
 | Swift | Beta | CLI stabilised; parity audit in progress. |
 | C# | Beta | After the ordering repair, 456 JSON and 456 XML tutorial comparisons still failed, plus three focused comparisons. |
-| Lua | Experimental | [LUA-CONV-G6](concepts/CONV-I-LUA-PARITY-AUDIT.md) ran under Lua 5.4 and failed all 920 admitted tutorial comparisons at `b9d74cd`. |
+| Lua | Experimental | [LUA-CONV-G6](concepts/CONV-I-LUA-PARITY-AUDIT.md) remains open. After the ordering repair, 456 JSON and 456 XML tutorial comparisons still failed, plus four focused comparisons. |
 
 PPTX import and export have their own conformance matrix. All nine maintained
 implementations have local exchange and copied-fragment evidence. Installed
@@ -56,7 +56,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Go | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. The ordering pilot passed all four branch re-imports. Full parity still fails on help text and XInclude. |
 | Java | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Raw order checks passed on 851 mixed owners. Full parity still fails on missing help text and XInclude, including invalid XML. |
 | C# | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Raw order checks passed on 851 mixed owners. Full parity still fails on missing help text and XInclude. |
-| Lua | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Full parity failed (including missing metadata, invalid XInclude XML and variable child order, including send param and content). |
+| Lua | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Raw order checks passed on 851 mixed owners. Eight fresh runs were byte-identical. Missing help text and XInclude, including invalid XML, still block parity. |
 | Swift | converter, binding (`scjson-swift`, then submodule bump) | not yet done (registered INV-6 exception) | — |
 
 Status values, from lowest to highest: "pending", "landed, unverified",
