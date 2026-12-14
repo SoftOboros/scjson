@@ -54,7 +54,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Ruby | converter, binding | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Ruby tests, both parity corpora and independent raw checks |
 | Rust | converter, binding (both copies) | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Rust tests, both parity corpora and independent raw checks |
 | Go | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Full parity failed (including missing state order and help text, XInclude and other parity differences). |
-| Java | converter | pending (registered INV-6 exception) | — |
+| Java | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Full parity failed (including missing state order and help text, invalid XInclude XML and other parity differences). |
 | C# | converter | pending (registered INV-6 exception) | — |
 | Lua | converter | pending (registered INV-6 exception) | — |
 | Swift | converter, binding (`scjson-swift`, then submodule bump) | not yet done (registered INV-6 exception) | — |

@@ -235,7 +235,6 @@ public final class ScjsonConverter {
         }
         if ("send".equals(name)) {
             result.putIfAbsent("type_value", "scxml");
-            result.putIfAbsent("delay", "0s");
         }
         if ("invoke".equals(name)) {
             result.putIfAbsent("type_value", "scxml");
