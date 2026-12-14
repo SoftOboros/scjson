@@ -164,7 +164,7 @@ fn append_child(map: &mut Map<String, Value>, key: &str, val: Value) {
     }
 }
 
-fn repair_comment_text(raw: &str) -> String {
+fn repair_comment_text(raw: &str, embedded: bool) -> String {
     let text = raw.replace("\r\n", "\n").replace('\r', "\n");
     if !text.contains('\n') {
         return text.trim().to_string();
@@ -175,6 +175,21 @@ fn repair_comment_text(raw: &str) -> String {
     }
     while lines.last().map(|line| line.trim().is_empty()).unwrap_or(false) {
         lines.pop();
+    }
+    if embedded {
+        // CONV-F removes only the common margin of a multiline block.
+        // The final spaces and relative indentation are authored text.
+        let margin = lines
+            .iter()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| line.len() - line.trim_start_matches([' ', '\t']).len())
+            .min()
+            .unwrap_or(0);
+        return lines
+            .iter()
+            .map(|line| line.get(margin..).unwrap_or(line))
+            .collect::<Vec<_>>()
+            .join("\n");
     }
     let margin = lines
         .iter()
@@ -241,9 +256,15 @@ fn emit_safe_comment_text(text: &str) -> String {
     safe
 }
 
-fn append_help_text(map: &mut Map<String, Value>, comments: Vec<String>, prepend: bool) {
+fn append_help_text(
+    map: &mut Map<String, Value>,
+    comments: Vec<String>,
+    prepend: bool,
+    embedded: bool,
+) {
     let repaired: Vec<Value> = comments
         .into_iter()
+        .map(|item| repair_comment_text(&item, embedded))
         .filter(|item| !item.is_empty())
         .map(Value::String)
         .collect();
@@ -339,7 +360,7 @@ fn other_attribute_to_xml_value(value: &Value) -> Option<String> {
     }
 }
 
-fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value> {
+fn element_to_map(elem: &Element, suppress_help_text: bool, embedded: bool) -> Map<String, Value> {
     let mut map = Map::new();
     for (k, v) in &elem.attributes {
         match (elem.name.as_str(), k.as_str()) {
@@ -419,16 +440,15 @@ fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value
     let mut child_kinds = Vec::new();
     let mut pending_comments: Vec<String> = Vec::new();
     let mut saw_non_ws_text_since_comment = false;
-    let current_can_own_help = SCXML_ELEMS.contains(&elem.name.as_str()) && !suppress_help_text;
-    let child_suppresses_help =
-        suppress_help_text
-            || SOURCE_BODY_TAGS.contains(&elem.name.as_str())
-            || elem.name == "content";
+    let current_can_own_help = SCXML_ELEMS.contains(&elem.name.as_str())
+        && !suppress_help_text
+        && !SOURCE_BODY_TAGS.contains(&elem.name.as_str());
     for child in &elem.children {
         match child {
             XMLNode::Comment(text) => {
                 if current_can_own_help {
-                    pending_comments.push(repair_comment_text(text));
+                    // The next element determines whether the owner is embedded.
+                    pending_comments.push(text.clone());
                     saw_non_ws_text_since_comment = false;
                 }
             }
@@ -446,7 +466,14 @@ fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value
                         "raise" => "raise_value",
                         name => name,
                     };
-                    let mut child_map = element_to_map(e, child_suppresses_help);
+                    // CONV-F permits documentation throughout a typed inline machine.
+                    let opaque_payload = elem.name == "content" && e.name != "scxml";
+                    let child_embedded = embedded || (elem.name == "content" && e.name == "scxml");
+                    let mut child_map = element_to_map(
+                        e,
+                        !current_can_own_help || opaque_payload,
+                        child_embedded,
+                    );
                     let target_key = if e.name == "scxml" && elem.name != "scxml" {
                         "content"
                     } else if elem.name == "content" && e.name == "scxml" {
@@ -454,16 +481,10 @@ fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value
                     } else {
                         key
                     };
-                    if !pending_comments.is_empty()
-                        && elem.name == "content"
-                        && e.name == "scxml"
-                    {
-                        // Comments inside inline <content> payloads are not
-                        // promoted onto the nested state machine.
-                    } else if !pending_comments.is_empty() && !saw_non_ws_text_since_comment {
-                        append_help_text(&mut child_map, pending_comments, true);
+                    if !pending_comments.is_empty() && !saw_non_ws_text_since_comment {
+                        append_help_text(&mut child_map, pending_comments, true, child_embedded);
                     } else if !pending_comments.is_empty() && current_can_own_help {
-                        append_help_text(&mut map, pending_comments, false);
+                        append_help_text(&mut map, pending_comments, false, embedded);
                     }
                     pending_comments = Vec::new();
                     saw_non_ws_text_since_comment = false;
@@ -473,6 +494,11 @@ fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value
                         append_child(&mut map, target_key, Value::Object(child_map));
                     }
                 } else {
+                    // A foreign sibling breaks the run before the next typed child.
+                    if !pending_comments.is_empty() {
+                        let comments = std::mem::take(&mut pending_comments);
+                        append_help_text(&mut map, comments, false, embedded);
+                    }
                     let val = any_element_to_value(e);
                     if executable {
                         child_kinds.push(format!("{{{}}}{}", e.namespace.as_deref().unwrap_or(""), e.name));
@@ -484,7 +510,7 @@ fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value
             XMLNode::Text(t) => {
                 if !t.trim().is_empty() {
                     if !pending_comments.is_empty() && current_can_own_help {
-                        append_help_text(&mut map, pending_comments, false);
+                        append_help_text(&mut map, pending_comments, false, embedded);
                         pending_comments = Vec::new();
                     }
                     saw_non_ws_text_since_comment = true;
@@ -495,7 +521,7 @@ fn element_to_map(elem: &Element, suppress_help_text: bool) -> Map<String, Value
         }
     }
     if !pending_comments.is_empty() && current_can_own_help {
-        append_help_text(&mut map, pending_comments, false);
+        append_help_text(&mut map, pending_comments, false, embedded);
     }
     if !text_items.is_empty() {
         for item in text_items {
@@ -1051,7 +1077,7 @@ pub fn xml_to_json(xml: &str, omit_empty: bool) -> Result<String, ScjsonError> {
     for node in nodes {
         match node {
             XMLNode::Element(elem) => root = Some(elem),
-            XMLNode::Comment(text) => root_comments.push(repair_comment_text(&text)),
+            XMLNode::Comment(text) => root_comments.push(text),
             _ => {}
         }
     }
@@ -1059,8 +1085,8 @@ pub fn xml_to_json(xml: &str, omit_empty: bool) -> Result<String, ScjsonError> {
     if root.name != "scxml" {
         return Err(ScjsonError::Unsupported);
     }
-    let mut map = element_to_map(&root, false);
-    append_help_text(&mut map, root_comments, false);
+    let mut map = element_to_map(&root, false, false);
+    append_help_text(&mut map, root_comments, false, false);
     let mut value = Value::Object(map);
     validate_executable_keys(&value, "scxml")?;
     collapse_whitespace(&mut value);
