@@ -80,6 +80,7 @@ public static class Converter
         "cond",
         "event",
         "target",
+        "delay",
         "id",
         "name",
         "label",
@@ -284,10 +285,6 @@ public static class Converter
             if (!map.ContainsKey("type_value"))
             {
                 map["type_value"] = "scxml";
-            }
-            if (!map.ContainsKey("delay"))
-            {
-                map["delay"] = "0s";
             }
         }
 
