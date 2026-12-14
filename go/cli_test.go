@@ -10,11 +10,75 @@ package main
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 )
+
+// TestSendDelay checks CONV-J key presence separately from the string value.
+func TestSendDelay(t *testing.T) {
+	for _, tc := range []struct {
+		attrs   string
+		present bool
+		delay   string
+	}{
+		{"event='e'", false, ""},
+		{"eventexpr='name'", false, ""},
+		{"event='e' delayexpr='timer'", false, ""},
+		{"event='e' target='#_internal'", false, ""},
+		{"event='e' target='_internal'", false, ""},
+		{"event='e' delay='0s'", true, "0s"},
+		{"event='e' delay='2s'", true, "2s"},
+		{"event='e' delay='500ms'", true, "500ms"},
+		{"event='e' delay=''", true, ""},
+		{"event='e' delay='  '", true, "  "},
+	} {
+		t.Run(tc.attrs, func(t *testing.T) {
+			src := "<scxml xmlns='http://www.w3.org/2005/07/scxml'><state id='s'><transition event='go'><send " + tc.attrs + "/></transition></state></scxml>"
+			for _, omit := range []bool{true, false} {
+				wire, err := xmlToJSON(src, omit)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var doc struct {
+					State []struct {
+						Transition []struct{ Send []map[string]any }
+					}
+				}
+				if err := json.Unmarshal([]byte(wire), &doc); err != nil {
+					t.Fatal(err)
+				}
+				value, found := doc.State[0].Transition[0].Send[0]["delay"]
+				if tc.present && (!found || value != tc.delay) || !tc.present && (value != nil || omit && found) {
+					t.Fatalf("omit=%t, delay=%#v, present=%t", omit, value, found)
+				}
+				checkDelayExport(t, wire, tc.present, tc.delay)
+			}
+		})
+	}
+	checkDelayExport(t, `{"state":[{"transition":[{"send":[{"event":"e","delay":null}]}]}]}`, false, "")
+}
+
+func checkDelayExport(t *testing.T, wire string, present bool, want string) {
+	t.Helper()
+	out, err := jsonToXML(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Send *struct {
+			Delay *string `xml:"delay,attr"`
+		} `xml:"state>transition>send"`
+	}
+	if err := xml.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Send == nil || (doc.Send.Delay != nil) != present || present && *doc.Send.Delay != want {
+		t.Fatalf("expected delay %q, present=%t, got %s", want, present, out)
+	}
+}
 
 func createScxml() string {
 	return `<scxml xmlns="http://www.w3.org/2005/07/scxml"/>`

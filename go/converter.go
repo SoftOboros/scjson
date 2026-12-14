@@ -112,9 +112,10 @@ var keepEmptyKeys = map[string]bool{
 }
 
 var keepEmptyStrings = map[string]bool{
-	"cond": true,
-	"expr": true,
-	"text": true,
+	"cond":  true,
+	"delay": true,
+	"expr":  true,
+	"text":  true,
 }
 
 var whitespaceReplacer = strings.NewReplacer("\n", " ", "\r", " ", "\t", " ")
@@ -294,9 +295,6 @@ func elementToMap(elem *etree.Element, includeOptional bool) map[string]interfac
 	case "send":
 		if _, ok := node["type_value"]; !ok {
 			node["type_value"] = "scxml"
-		}
-		if _, ok := node["delay"]; !ok {
-			node["delay"] = "0s"
 		}
 	case "invoke":
 		if _, ok := node["type_value"]; !ok {
@@ -628,7 +626,11 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 			if token, ok := joinTokens(v); ok && token != "" {
 				elem.CreateAttr("target", token)
 			}
-		case k == "delay" || k == "event":
+		case k == "delay":
+			if delay, ok := v.(string); ok {
+				elem.CreateAttr(k, delay)
+			}
+		case k == "event":
 			if token, ok := joinTokens(v); ok && token != "" {
 				elem.CreateAttr(k, token)
 			}
