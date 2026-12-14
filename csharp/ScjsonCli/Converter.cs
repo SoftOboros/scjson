@@ -228,14 +228,28 @@ public static class Converter
             }
         }
 
+        var field = ChildOrder.Field(element.Name.LocalName);
+        var order = new List<string>();
         var textItems = new List<string>();
         foreach (var node in element.Nodes())
         {
             if (node is XElement child)
             {
                 var childName = child.Name.LocalName;
-                if (ScxmlElements.Contains(childName))
+                bool foreign = child.Name.Namespace != ScxmlNamespace
+                    && (child.Name.Namespace != XNamespace.None || element.Name.Namespace != XNamespace.None);
+                if (field == "execution_order" && (foreign || !ScxmlElements.Contains(childName)))
                 {
+                    string token = "{" + child.Name.NamespaceName + "}" + childName;
+                    var extension = AnyElementToValue(child);
+                    extension["qname"] = token;
+                    AppendChild(map, "other_element", extension);
+                    order.Add(token);
+                }
+                else if (!foreign && ScxmlElements.Contains(childName))
+                {
+                    ChildOrder.CheckMarker(element.Name.LocalName, childName, map.ContainsKey("else_value"));
+                    if (ChildOrder.Kinds(field).Contains(childName)) order.Add(childName);
                     var converted = ElementToMap(child);
                     var targetKey = childName switch
                     {
@@ -251,6 +265,10 @@ public static class Converter
                     }
 
                     if ((element.Name.LocalName == "initial" || element.Name.LocalName == "history") && childName == "transition")
+                    {
+                        map[targetKey] = converted;
+                    }
+                    else if (childName is "elseif" or "else" && !map.ContainsKey(targetKey))
                     {
                         map[targetKey] = converted;
                     }
@@ -270,6 +288,7 @@ public static class Converter
             }
         }
 
+        if (order.Distinct().Count() > 1) map[field] = order;
         foreach (var text in textItems)
         {
             AppendChild(map, "content", text);
@@ -436,7 +455,14 @@ public static class Converter
             case Dictionary<string, object?> map:
                 foreach (var childKey in map.Keys.ToList())
                 {
-                    if (RemoveEmpty(map[childKey], childKey))
+                    if (ChildOrder.Fields.Contains(childKey)) continue;
+                    if (ChildOrder.Keep(map, childKey))
+                    {
+                        if (map[childKey] is List<object?> items)
+                            foreach (var item in items) RemoveEmpty(item, childKey);
+                        else RemoveEmpty(map[childKey], childKey);
+                    }
+                    else if (RemoveEmpty(map[childKey], childKey))
                     {
                         map.Remove(childKey);
                     }
@@ -507,7 +533,7 @@ public static class Converter
             }
         }
 
-        foreach (var (key, value) in map)
+        foreach (var (key, value) in ChildOrder.Entries(name, map))
         {
             if (key is "qname" or "text" or "attributes")
             {
@@ -701,7 +727,7 @@ public static class Converter
     /// </summary>
     /// <param name="name">Field name.</param>
     /// <returns>XML tag name.</returns>
-    private static string ResolveChildName(string name)
+    internal static string ResolveChildName(string name)
     {
         return name switch
         {
@@ -731,7 +757,7 @@ public static class Converter
 
             case Dictionary<string, object?> obj:
             {
-                var childName = obj.ContainsKey("state") || obj.ContainsKey("final") || obj.ContainsKey("version") || obj.ContainsKey("datamodel_attribute")
+                var childName = obj.ContainsKey("state") || obj.ContainsKey("parallel") || obj.ContainsKey("final") || obj.ContainsKey("version") || obj.ContainsKey("datamodel_attribute")
                     ? "scxml"
                     : "content";
                 parent.Add(MapToElement(childName, obj));
