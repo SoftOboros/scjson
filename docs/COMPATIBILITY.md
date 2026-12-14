@@ -27,7 +27,7 @@ Status tiers:
 | JavaScript | Parity | Passes tutorial corpus after normalisation. |
 | Ruby | Parity | Passes tutorial corpus after normalisation. |
 | Rust | Parity | Passes tutorial corpus after normalisation. |
-| Java | — | Parity claim withdrawn pending fixes. After the ordering repair, 456 JSON and 456 XML tutorial comparisons still failed, plus four focused comparisons. The SCION execution proxy does not establish conversion parity. |
+| Java | — | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../java/README.md#documentation-and-xinclude). |
 | Go | Beta | State, region and executable order passed the converter pilot. Help text and XInclude still differ. |
 | Swift | Beta | CLI stabilised; parity audit in progress. |
 | C# | Beta | Help text and unresolved XInclude match both conversion corpora. See the [preservation limits](../csharp/README.md#documentation-and-xinclude). |
@@ -54,7 +54,7 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Ruby | converter, binding | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Ruby tests, both parity corpora and independent raw checks |
 | Rust | converter, binding (both copies) | landed, verified | docker-vm, offline scjson-convj:4be98f0-20261213 with candidate files, Rust tests, both parity corpora and independent raw checks |
 | Go | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. The ordering pilot passed all four branch re-imports. Full parity still fails on help text and XInclude. |
-| Java | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Raw order checks passed on 851 mixed owners. Full parity still fails on missing help text and XInclude, including invalid XML. |
+| Java | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | C# | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, 926 comparisons and independent raw checks passed. Separate review pending. |
 | Lua | converter | landed, unverified | Offline docker-vm scjson-convj:4be98f0-20261213 with candidate files. Native tests and independent delay checks passed. Raw order checks passed on 851 mixed owners. Eight fresh runs were byte-identical. Missing help text and XInclude, including invalid XML, still block parity. |
 | Swift | converter, binding (`scjson-swift`, then submodule bump) | not yet done (registered INV-6 exception) | — |
