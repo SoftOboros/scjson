@@ -28,6 +28,36 @@ describe('cli', function()
     end)
 end)
 
+describe('processor alias', function()
+    it('omits scxml on send and invoke only', function()
+        local scjson = require('scjson')
+        local lom = require('lxp.lom')
+        local wire = scjson.xml_to_json([[<scxml xmlns="http://www.w3.org/2005/07/scxml"><state>
+            <onentry><send type="scxml"/><send typeexpr="p"/><send type="x-host"/>
+            <assign location="v" type="replacechildren"/></onentry>
+            <invoke type="scxml"/><invoke typeexpr="q"/><invoke type="urn:processor"/>
+        </state></scxml>]])
+        local root = assert(lom.parse(scjson.json_to_xml(wire)))
+        local actions = { send = {}, invoke = {}, assign = {} }
+        local function visit(node)
+            if actions[node.tag] then table.insert(actions[node.tag], node.attr) end
+            for _, child in ipairs(node) do
+                if type(child) == 'table' then visit(child) end
+            end
+        end
+        visit(root)
+        for _, kind in ipairs({'send', 'invoke'}) do
+            local items = actions[kind]
+            assert.are.equal(3, #items)
+            assert.is_nil(items[1].type)
+            assert.is_nil(items[2].type)
+            assert.are.equal(kind == 'send' and 'p' or 'q', items[2].typeexpr)
+            assert.are.equal(kind == 'send' and 'x-host' or 'urn:processor', items[3].type)
+        end
+        assert.are.equal('replacechildren', actions.assign[1].type)
+    end)
+end)
+
 describe('send delay', function()
     local scjson = require('scjson')
     local json = require('dkjson')

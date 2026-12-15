@@ -771,7 +771,8 @@ local function map_to_element(name, map)
             end
         elseif k == 'type_value' then
             local tokens = join_tokens(v)
-            if tokens then
+            local processor = not map.qname and (name == 'send' or name == 'invoke')
+            if tokens and not (processor and v == 'scxml') then
                 elem.attributes.type = tokens
             end
         elseif name == 'transition' and k == 'target' then
