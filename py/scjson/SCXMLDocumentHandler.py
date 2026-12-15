@@ -45,8 +45,21 @@ from .comment_promotion import (
 )
 
 
+_PROCESSOR_ELEMENTS = frozenset({f"{{{NAMESPACE}}}send", f"{{{NAMESPACE}}}invoke"})
+
+
+def _validate_processor_attributes(node, attrs) -> None:
+    """Check authored attributes on typed elements before model defaults apply."""
+    if (isinstance(node, ElementNode) and node.meta.qname in _PROCESSOR_ELEMENTS
+            and "type" in attrs and "typeexpr" in attrs):
+        name = node.meta.qname.rsplit("}", 1)[-1]
+        raise ValueError(f"SCXML <{name}> cannot specify both type and typeexpr")
+
+
 class _PayloadParser(XmlParser):
     """Bind inline charts as charts and preserve other payload elements as XML."""
+
+    strict_processor_types: bool = False
 
     def start(self, clazz, queue, objects, qname, attrs, ns_map):
         parent = queue[-1] if queue else None
@@ -57,6 +70,8 @@ class _PayloadParser(XmlParser):
             queue.append(WildcardNode(wildcard, attrs, ns_map, len(objects), self.context.class_type.any_element))
             return
         super().start(clazz, queue, objects, qname, attrs, ns_map)
+        if self.strict_processor_types:
+            _validate_processor_attributes(queue[-1], attrs)
 
     def end(self, queue, objects, qname, text, tail):
         bound = super().end(queue, objects, qname, text, tail)
@@ -72,12 +87,10 @@ class _PayloadParser(XmlParser):
 class _SCXMLSerializer(XmlSerializer):
     """Keep the SCJSON processor default implicit in emitted SCXML."""
 
-    _processor_elements = {f"{{{NAMESPACE}}}send", f"{{{NAMESPACE}}}invoke"}
-
     @classmethod
     def next_attribute(cls, obj, meta, nillable, xsi_type, ignore_optionals):
         for name, value in super().next_attribute(obj, meta, nillable, xsi_type, ignore_optionals):
-            if name == "type" and value == "scxml" and meta.qname in cls._processor_elements:
+            if name == "type" and value == "scxml" and meta.qname in _PROCESSOR_ELEMENTS:
                 continue
             yield name, value
 
@@ -100,6 +113,8 @@ class SCXMLDocumentHandler:
         fail_on_unknown_properties: bool = True,
         xinclude: str = "preserve",
         xinclude_base_url: Optional[str] = None,
+        *,
+        strict_processor_types: bool = False,
     ) -> None:
         """Create a new document handler.
 
@@ -124,6 +139,10 @@ class SCXMLDocumentHandler:
             Base URL or source file path used to resolve relative XInclude
             ``href`` values when ``xinclude`` is ``"resolve"``.
 
+        strict_processor_types: bool, optional
+            Reject raw XML send and invoke elements with both type and typeexpr.
+            Applies to load and xml_to_json before model defaults are assigned.
+
         Returns
         -------
         None
@@ -133,6 +152,7 @@ class SCXMLDocumentHandler:
         self.parser = _PayloadParser(
             config=ParserConfig(fail_on_unknown_properties=fail_on_unknown_properties)
         )
+        self.parser.strict_processor_types = strict_processor_types
         self.serializer = _SCXMLSerializer(
             config=SerializerConfig(
                 pretty_print=pretty, encoding="utf-8", xml_declaration=True

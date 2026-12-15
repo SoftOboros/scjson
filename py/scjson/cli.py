@@ -203,18 +203,19 @@ def json(
         convert_file(path, dest)
 
 
-@main.command(help="Validate scjson or SCXML files by round-tripping them in memory.")
+@main.command(help="Check round trips and reject conflicting processor attributes in SCXML source.")
 @click.argument("path", type=_ConversionPath(exists=True, path_type=Path))
 @click.option("--recursive", "-r", is_flag=True, default=False, help="Recurse into subdirectories when PATH is a directory")
 def validate(path: Path, recursive: bool):
-    """Check that files can be converted to the opposite format and back."""
+    """Validate authored processor choices before defaults erase their provenance."""
     handler = SCXMLDocumentHandler()
+    source_handler = SCXMLDocumentHandler(strict_processor_types=True)
 
     def validate_file(src: Path) -> bool:
         try:
             data = src.read_text(encoding="utf-8")
             if src.suffix == ".scxml":
-                json_str = handler.xml_to_json(data)
+                json_str = source_handler.xml_to_json(data)
                 handler.json_to_xml(json_str)
             elif src.suffix == ".scjson":
                 xml_str = handler.json_to_xml(data)
