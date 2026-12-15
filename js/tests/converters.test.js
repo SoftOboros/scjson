@@ -426,6 +426,32 @@ describe('CONV-E JSON normalization round-trip', () => {
 });
 
 describe('CONV-H root-reachable inclusion and communication surface', () => {
+  test('only the default send and invoke processor aliases are omitted on export', () => {
+    const { XMLParser } = require('fast-xml-parser');
+    const source = `<scxml xmlns="http://www.w3.org/2005/07/scxml"><state id="s">
+      <onentry><send event="a" type="scxml"/><send event="b" typeexpr="p"/>
+        <send event="c" type="x-host"/><assign location="v" type="replacechildren"/></onentry>
+      <invoke id="i" type="scxml"/><invoke id="j" typeexpr="q"/><invoke id="k" type="urn:processor"/>
+    </state></scxml>`;
+    const wire = xmlToJson(source);
+    expect(wire.valid).toBe(true);
+    const state = JSON.parse(wire.result).state[0];
+    expect(state.onentry[0].send[0].type_value).toBe('scxml');
+    expect(state.invoke[0].type_value).toBe('scxml');
+    const output = jsonToXml(wire.result);
+    expect(output.valid).toBe(true);
+    const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' }).parse(output.result);
+    const { onentry, invoke } = xml.scxml.state;
+    for (const [items, expr, literal] of [[onentry.send, 'p', 'x-host'], [invoke, 'q', 'urn:processor']]) {
+      expect(items).toHaveLength(3);
+      expect(items[0]).not.toHaveProperty('type');
+      expect(items[1]).not.toHaveProperty('type');
+      expect(items[1].typeexpr).toBe(expr);
+      expect(items[2].type).toBe(literal);
+    }
+    expect(onentry.assign.type).toBe('replacechildren');
+  });
+
   test('xmlToJson preserves invoke, send, external data, script, and donedata fields', () => {
     const xml = `
       <scxml xmlns="http://www.w3.org/2005/07/scxml" datamodel="python" initial="s">

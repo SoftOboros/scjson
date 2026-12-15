@@ -1458,9 +1458,9 @@ function renderXml(jsonStr, emitComments) {
   // fields prior to conversion preserves parity with the Python
   // implementation.
   stripNestedDataAttrs(obj);
-  function restoreKeys(value) {
+  function restoreKeys(value, owner) {
     if (Array.isArray(value)) {
-      return value.map(restoreKeys);
+      return value.map(item => restoreKeys(item, owner));
     }
     if (value && typeof value === 'object') {
       if (Object.prototype.hasOwnProperty.call(value, 'qname')) {
@@ -1634,7 +1634,7 @@ function renderXml(jsonStr, emitComments) {
             out[`@_${nk}`] = v;
           }
         } else {
-          out[nk] = restoreKeys(v);
+          out[nk] = restoreKeys(v, nk);
         }
       }
       if (
@@ -1661,6 +1661,11 @@ function renderXml(jsonStr, emitComments) {
           out['#text'] = out.content.join('');
           delete out.content;
         }
+      }
+      // Omit the default only after content wrappers have been identified.
+      // Wildcard nodes use restoreDataNode and never pass through this branch.
+      if ((owner === 'send' || owner === 'invoke') && out['@_type'] === 'scxml') {
+        delete out['@_type'];
       }
       return out;
     }
