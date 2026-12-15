@@ -26,6 +26,7 @@ from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
+from .payload_policy import PayloadObserver, PayloadPolicy, PayloadRuntime, binary64
 from .SCXMLDocumentHandler import SCXMLDocumentHandler
 from .pydantic import (
     History,
@@ -163,6 +164,7 @@ class DocumentContext(BaseModel):
     reject_unsupported_send_types: bool = Field(
         default_factory=lambda: os.environ.get(REJECT_UNSUPPORTED_SEND_TYPES_ENV) == "1"
     )
+    _payload: PayloadRuntime | None = PrivateAttr(default=None)
     _host_outbox: List[Event] = PrivateAttr(default_factory=list)
 
     # ------------------------------------------------------------------ #
@@ -271,7 +273,7 @@ class DocumentContext(BaseModel):
             for owner in reversed(leaf.path()):
                 if owner.id not in enabled:
                     enabled[owner.id] = next((t for t in owner.transitions
-                        if matches(t) and (t.cond is None or self._eval_condition(t.cond, owner))), None)
+                        if matches(t) and (t.cond is None or self._eval_condition(t.cond, owner, t.container))), None)
                 chosen = enabled[owner.id]
                 if chosen is not None:
                     candidates[owner.id] = (owner, chosen)
@@ -453,6 +455,9 @@ class DocumentContext(BaseModel):
         allow_unsafe_eval: bool = False,
         evaluator: SafeExpressionEvaluator | None = None,
         execution_mode: ExecutionMode | str = ExecutionMode.STRICT,
+        ordering_mode: str = "tolerant",
+        payload_policy: PayloadPolicy | None = None,
+        payload_observer: PayloadObserver | None = None,
     ) -> "DocumentContext":
         """Parse the <scxml> element and build initial configuration.
 
@@ -488,7 +493,10 @@ class DocumentContext(BaseModel):
             allow_unsafe_eval=allow_unsafe_eval,
             evaluator=evaluator,
             execution_mode=mode,
+            payload_policy=payload_policy,
+            payload_observer=payload_observer,
             source_xml=None,
+            ordering_mode=ordering_mode,
         )
 
     # ------------------------------------------------------------------ #
@@ -504,6 +512,7 @@ class DocumentContext(BaseModel):
         allow_unsafe_eval: bool,
         ecmascript_mode: bool = False,
         anonymous_ids: Optional[Dict[int, str]] = None,
+        payload: PayloadRuntime | None = None,
     ) -> ActivationRecord:
         """Recursively create activations and collect datamodel entries.
 
@@ -525,7 +534,8 @@ class DocumentContext(BaseModel):
         act = ActivationRecord(id=ident, node=node, parent=parent)
         act.local_data.update(
             DocumentContext._extract_datamodel(
-                node, session_id, evaluator, allow_unsafe_eval, ecmascript_mode=ecmascript_mode
+                node, session_id, evaluator, allow_unsafe_eval, ecmascript_mode=ecmascript_mode,
+                payload=payload,
             )
         )
 
@@ -551,7 +561,7 @@ class DocumentContext(BaseModel):
                 DocumentContext._build_activation_tree(
                     child, act, session_id, evaluator, allow_unsafe_eval,
                     ecmascript_mode=ecmascript_mode,
-                    anonymous_ids=anonymous_ids,
+                    anonymous_ids=anonymous_ids, payload=payload,
                 )
             )
         return act
@@ -563,6 +573,7 @@ class DocumentContext(BaseModel):
         evaluator: SafeExpressionEvaluator,
         allow_unsafe_eval: bool,
         ecmascript_mode: bool = False,
+        payload: PayloadRuntime | None = None,
     ) -> Dict[str, Any]:
         """Return a dict mapping data IDs to values for *node*'s datamodel.
 
@@ -579,7 +590,7 @@ class DocumentContext(BaseModel):
                     try:
                         value = DocumentContext._evaluate_static(
                             data.expr, _system_variables(session_id), evaluator, allow_unsafe_eval,
-                            ecmascript_mode=ecmascript_mode,
+                            ecmascript_mode=ecmascript_mode, payload=payload,
                         )
                     except (SafeEvaluationError, Exception):
                         value = data.expr
@@ -593,7 +604,7 @@ class DocumentContext(BaseModel):
                         value = inline_data_value(data.content)
                     else:
                         value = "".join(str(x) for x in data.content)
-                result[data.id] = value
+                result[data.id] = binary64(value) if payload else value
         return result
 
     @staticmethod
@@ -603,6 +614,7 @@ class DocumentContext(BaseModel):
         evaluator: SafeExpressionEvaluator,
         allow_unsafe_eval: bool,
         ecmascript_mode: bool = False,
+        payload: PayloadRuntime | None = None,
     ) -> Any:
         """Evaluate ``expr`` during context construction.
 
@@ -616,6 +628,9 @@ class DocumentContext(BaseModel):
             except ECMAScriptNormalizationError:
                 pass  # let the evaluator handle (will produce an error value)
             expr, env = prepare_array_calls(expr, env)
+        if payload:
+            evaluate = (lambda code, local: eval(code, {}, dict(local))) if allow_unsafe_eval else evaluator.evaluate
+            return payload.evaluate(None, "expr", expr, env, evaluate, ecmascript_mode)
         if allow_unsafe_eval:
             return eval(expr, {}, dict(env))
         return evaluator.evaluate(expr, env)
@@ -652,12 +667,12 @@ class DocumentContext(BaseModel):
 
         self._enter_target_paths(act, targets)
 
-    def _eval_condition(self, expr: str, act: ActivationRecord) -> bool:
+    def _eval_condition(self, expr: str, act: ActivationRecord, node: Any = None) -> bool:
         """Evaluate a condition using the active datamodel's truth semantics."""
         env = self._scope_env(act)
         env["In"] = self._in_state
         try:
-            value = self._evaluate_expr(expr, env)
+            value = self._evaluate_expr(expr, env, node=node, kind="cond")
             if self._ecmascript_mode:
                 # ECMAScript objects (including empty arrays) are truthy.
                 if value is not None and not isinstance(value, (bool, int, float, str)):
@@ -878,7 +893,9 @@ class DocumentContext(BaseModel):
     def _do_if(self, block: Any, act: ActivationRecord) -> None:
         branches = self._split_if_branches(block)
         for branch in branches:
-            if branch["kind"] != "else" and not self._eval_condition(branch.get("cond") or "False", act):
+            if branch["kind"] != "else" and not self._eval_condition(
+                branch.get("cond") or "False", act, branch.get("marker", block)
+            ):
                 continue
             for action_kind, payload in branch["actions"]:
                 self._dispatch_action(action_kind, payload, act)
@@ -1066,9 +1083,11 @@ class DocumentContext(BaseModel):
             raise _ActionError("error.execution")  # no addresses: section 6.2.4
         delay_seconds = self._send_delay_seconds(send, env)
         send_id = self._send_id(send, act)
-        payload = self._build_send_payload(send, env, act)
+        payload = self._build_send_payload(send, env, act, host=True)
         self._schedule_event(HostSend(name=str(event_name), data=payload, send_id=send_id),
                              delay_seconds)
+        if self._payload:
+            self._payload.observe(send, "send", payload)
 
     def _do_cancel(self, cancel: Any, act: ActivationRecord) -> None:
         env = self._scope_env(act)
@@ -1160,7 +1179,9 @@ class DocumentContext(BaseModel):
                 except Exception:
                     pass
 
-    def _build_send_payload(self, send: Any, env: Dict[str, Any], act: ActivationRecord) -> Any:
+    def _build_send_payload(
+        self, send: Any, env: Mapping[str, Any], act: ActivationRecord, *, host: bool = False
+    ) -> Any:
         payload: Dict[str, Any] = {}
 
         for param in getattr(send, "param", []) or []:
@@ -1170,8 +1191,11 @@ class DocumentContext(BaseModel):
             value: Any = None
             if getattr(param, "expr", None) is not None:
                 try:
-                    value = self._evaluate_expr(param.expr, env)
-                except (SafeEvaluationError, Exception):
+                    value = self._evaluate_expr(param.expr, env, node=param if host else None)
+                except Exception:
+                    if host and self._payload:
+                        self._emit_error("error.execution")
+                        continue
                     value = None
             elif getattr(param, "location", None):
                 value = self._resolve_variable(param.location, act)
@@ -1184,29 +1208,33 @@ class DocumentContext(BaseModel):
 
         content_items = getattr(send, "content", []) or []
         if content_items:
-            content_value = self._resolve_send_content(content_items, env)
+            content_value = self._resolve_send_content(content_items, env, host=host)
             if content_value is not None:
                 payload.setdefault("content", content_value)
 
+        if host and self._payload:
+            return binary64(payload) or None
         return payload or None
 
     def _resolve_send_content(
-        self, content_items: Iterable[Any], env: Mapping[str, Any]
+        self, content_items: Iterable[Any], env: Mapping[str, Any], *, host: bool = False
     ) -> Any:
         for content in content_items:
-            materialized = self._materialize_content_value(content, env)
+            materialized = self._materialize_content_value(content, env, host=host)
             if materialized is not None:
                 return materialized
         return None
 
     def _materialize_content_value(
-        self, content_obj: Any, env: Mapping[str, Any]
+        self, content_obj: Any, env: Mapping[str, Any], *, host: bool = False
     ) -> Any:
         expr = getattr(content_obj, "expr", None)
         if expr is not None:
             try:
-                return self._evaluate_expr(expr, env)
-            except (SafeEvaluationError, Exception):
+                return self._evaluate_expr(expr, env, node=content_obj if host else None)
+            except Exception:
+                if host and self._payload:
+                    self._emit_error("error.execution")
                 return None
 
         raw = self.json_lookup.get(id(content_obj))
@@ -1231,7 +1259,7 @@ class DocumentContext(BaseModel):
             branches = [{"kind": "if", "cond": block.cond, "actions": []}]
             for kind, item in children:
                 if kind in MARKER_FIELDS:
-                    branches.append({"kind": kind, "cond": getattr(item, "cond", None), "actions": []})
+                    branches.append({"kind": kind, "cond": getattr(item, "cond", None), "marker": item, "actions": []})
                 elif kind in ACTION_FIELDS:
                     branches[-1]["actions"].append((kind, item))
             return branches
@@ -1262,7 +1290,8 @@ class DocumentContext(BaseModel):
                 index = counters["elseif"]
                 counters["elseif"] += 1
                 cond = getattr(markers[index], "cond", None) if index < len(markers) else None
-                current = {"kind": "elseif", "cond": cond, "actions": []}
+                current = {"kind": "elseif", "cond": cond, "actions": [],
+                           "marker": markers[index] if index < len(markers) else None}
                 branches.append(current)
                 continue
             if local == "else":
@@ -1793,7 +1822,9 @@ class DocumentContext(BaseModel):
             env["_event"] = _EventDataProxy(ev_map)
         return env
 
-    def _evaluate_expr(self, expr: str, env: Mapping[str, Any]) -> Any:
+    def _evaluate_expr(
+        self, expr: str, env: Mapping[str, Any], *, node: Any = None, kind: str = "expr"
+    ) -> Any:
         """Evaluate ``expr`` with the configured sandbox or raw ``eval``.
 
         When the machine uses ``datamodel="ecmascript"`` (M1P6 D-M1P6-1), the
@@ -1808,6 +1839,13 @@ class DocumentContext(BaseModel):
             except ECMAScriptNormalizationError:
                 raise
             expr, env = prepare_array_calls(expr, env)
+        if self._payload and node is not None:
+            return self._payload.evaluate(
+                node, kind, expr, env, self._evaluate_prepared, self._ecmascript_mode
+            )
+        return self._evaluate_prepared(expr, env)
+
+    def _evaluate_prepared(self, expr: str, env: Mapping[str, Any]) -> Any:
         if self.allow_unsafe_eval:
             return eval(expr, {}, dict(env))
         return self.evaluator.evaluate(expr, env)
@@ -1825,7 +1863,7 @@ class DocumentContext(BaseModel):
         value: Any = None
         if assign.expr is not None:
             try:
-                value = self._evaluate_expr(assign.expr, env)
+                value = self._evaluate_expr(assign.expr, env, node=assign)
             except (SafeEvaluationError, Exception):
                 raise _ActionError("error.execution")
         elif assign.content:
@@ -1835,6 +1873,12 @@ class DocumentContext(BaseModel):
         # and do not create a new variable here.
         for frame in reversed(act.path()):
             if target in frame.local_data:
+                if self._payload and type(value) not in (int, float):
+                    for model in getattr(frame.node, "datamodel", []):
+                        for field in model.data:
+                            if (field.id == target and self._payload.paths[id(field)]
+                                    in self._payload.policy.numeric_fields):
+                                raise _ActionError("error.execution")
                 frame.local_data[target] = value
                 return
         if target in self.data_model:
@@ -2099,6 +2143,8 @@ class DocumentContext(BaseModel):
         evaluator: SafeExpressionEvaluator | None = None,
         execution_mode: ExecutionMode | str = ExecutionMode.STRICT,
         ordering_mode: str = "tolerant",
+        payload_policy: PayloadPolicy | None = None,
+        payload_observer: PayloadObserver | None = None,
     ) -> "DocumentContext":
         text = Path(path).read_text(encoding="utf-8")
         data = cls._prepare_raw_data(json.loads(text))
@@ -2114,6 +2160,8 @@ class DocumentContext(BaseModel):
             allow_unsafe_eval=allow_unsafe_eval,
             evaluator=evaluator,
             execution_mode=mode,
+            payload_policy=payload_policy,
+            payload_observer=payload_observer,
             source_xml=None,
             base_dir=Path(path).resolve().parent,
             ordering_mode=ordering_mode,
@@ -2128,6 +2176,8 @@ class DocumentContext(BaseModel):
         evaluator: SafeExpressionEvaluator | None = None,
         execution_mode: ExecutionMode | str = ExecutionMode.STRICT,
         ordering_mode: str = "tolerant",
+        payload_policy: PayloadPolicy | None = None,
+        payload_observer: PayloadObserver | None = None,
     ) -> "DocumentContext":
         mode = (
             execution_mode
@@ -2145,6 +2195,8 @@ class DocumentContext(BaseModel):
             allow_unsafe_eval=allow_unsafe_eval,
             evaluator=evaluator,
             execution_mode=mode,
+            payload_policy=payload_policy,
+            payload_observer=payload_observer,
             source_xml=xml_str,
             base_dir=Path(path).resolve().parent,
             ordering_mode=ordering_mode,
@@ -2159,6 +2211,9 @@ class DocumentContext(BaseModel):
         allow_unsafe_eval: bool = False,
         evaluator: SafeExpressionEvaluator | None = None,
         execution_mode: ExecutionMode | str = ExecutionMode.STRICT,
+        ordering_mode: str = "tolerant",
+        payload_policy: PayloadPolicy | None = None,
+        payload_observer: PayloadObserver | None = None,
     ) -> "DocumentContext":
         """Create a DocumentContext from an XML string.
 
@@ -2193,8 +2248,11 @@ class DocumentContext(BaseModel):
             allow_unsafe_eval=allow_unsafe_eval,
             evaluator=evaluator,
             execution_mode=mode,
+            payload_policy=payload_policy,
+            payload_observer=payload_observer,
             source_xml=xml_str,
             base_dir=None,
+            ordering_mode=ordering_mode,
         )
         return ctx
 
@@ -2211,15 +2269,20 @@ class DocumentContext(BaseModel):
         base_dir: Path | None = None,
         defer_initial: bool = False,
         ordering_mode: str = "tolerant",
+        payload_policy: PayloadPolicy | None = None,
+        payload_observer: PayloadObserver | None = None,
     ) -> "DocumentContext":
         evaluator = evaluator or SafeExpressionEvaluator()
+        if payload_observer is not None and payload_policy is None:
+            raise ValueError("Payload observation requires a payload policy")
+        payload = PayloadRuntime(doc, payload_policy, payload_observer) if payload_policy else None
         lookup, path_map = cls._build_json_lookup(doc, raw_data)
         # Detect ecmascript datamodel before building the activation tree so
         # that data expressions are normalized during construction.
         _em_mode = getattr(doc, "datamodel_attribute", "python") == "ecmascript"
         session_id = uuid4().hex
         root_state = cls._build_activation_tree(
-            doc, None, session_id, evaluator, allow_unsafe_eval, ecmascript_mode=_em_mode
+            doc, None, session_id, evaluator, allow_unsafe_eval, ecmascript_mode=_em_mode, payload=payload
         )
         ctx = cls(
             doc=doc,
@@ -2230,6 +2293,7 @@ class DocumentContext(BaseModel):
             json_lookup=lookup,
             ordering_mode=ordering_mode,
         )
+        ctx._payload = payload
         ctx._session_id = session_id
         try:
             ctx._base_dir = base_dir
