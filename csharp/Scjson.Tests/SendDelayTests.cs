@@ -24,6 +24,26 @@ public class SendDelayTests
         return JObject.Parse(Converter.XmlToJson(xml, omit));
     }
 
+    [Fact]
+    public void OmitsOnlyTheDefaultProcessorAlias()
+    {
+        var chart = ConvertChart("<onentry><send type='scxml'/><send typeexpr='p'/><send type='x-host'/>"
+            + "<assign location='v' type='replacechildren'/></onentry>"
+            + "<invoke type='scxml'/><invoke typeexpr='q'/><invoke type='urn:processor'/>");
+        var doc = XDocument.Parse(Converter.JsonToXml(chart.ToString()));
+        XNamespace ns = "http://www.w3.org/2005/07/scxml";
+        foreach (var kind in new[] { "send", "invoke" })
+        {
+            var actions = doc.Descendants(ns + kind).ToArray();
+            Assert.Equal(3, actions.Length);
+            Assert.Null(actions[0].Attribute("type"));
+            Assert.Null(actions[1].Attribute("type"));
+            Assert.Equal(kind == "send" ? "p" : "q", (string?)actions[1].Attribute("typeexpr"));
+            Assert.Equal(kind == "send" ? "x-host" : "urn:processor", (string?)actions[2].Attribute("type"));
+        }
+        Assert.Equal("replacechildren", (string?)doc.Descendants(ns + "assign").Single().Attribute("type"));
+    }
+
     private static JObject Send(JObject chart) =>
         Assert.IsType<JObject>(Assert.Single(chart.SelectTokens("$..send[*]")));
 

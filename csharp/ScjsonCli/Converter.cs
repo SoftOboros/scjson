@@ -580,6 +580,10 @@ public static class Converter
             }
             else if (key == "type_value")
             {
+                if ((name == "send" || name == "invoke") && !map.ContainsKey("qname") && value is "scxml")
+                {
+                    continue;
+                }
                 attributeName = "type";
             }
             else if (key == "datamodel_attribute")
