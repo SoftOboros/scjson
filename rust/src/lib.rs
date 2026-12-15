@@ -890,6 +890,9 @@ fn map_to_element(name: &str, map: &Map<String, Value>) -> Result<Element, Scjso
             continue;
         }
         if k == "type_value" {
+            if qname.is_none() && matches!(name, "send" | "invoke") && v.as_str() == Some("scxml") {
+                continue;
+            }
             if let Some(val) = join_tokens(v) {
                 elem.attributes.insert("type".into(), val);
             }

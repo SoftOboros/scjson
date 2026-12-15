@@ -220,6 +220,38 @@ fn invoke_nested_scxml() {
     assert_eq!(rt, obj);
 }
 
+#[test]
+fn omit_only_the_default_processor_alias() {
+    let source = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml"><state id="s">
+        <onentry><send type="scxml"/><send typeexpr="p"/><send type="x-host"/>
+        <assign location="v" type="replacechildren"/></onentry>
+        <invoke type="scxml"/><invoke typeexpr="q"/><invoke type="urn:processor"/>
+    </state></scxml>"#;
+    let wire = xml_to_json(source, true).unwrap();
+    let xml = json_to_xml(&wire).unwrap();
+    let root = Element::parse(xml.as_bytes()).unwrap();
+    let state = root.get_child("state").unwrap();
+    let entry = state.get_child("onentry").unwrap();
+    for (parent, kind, expr, literal) in [
+        (entry, "send", "p", "x-host"),
+        (state, "invoke", "q", "urn:processor"),
+    ] {
+        let actions: Vec<_> = parent
+            .children
+            .iter()
+            .filter_map(XMLNode::as_element)
+            .filter(|child| child.name == kind)
+            .collect();
+        assert_eq!(actions.len(), 3);
+        assert!(!actions[0].attributes.contains_key("type"));
+        assert!(!actions[1].attributes.contains_key("type"));
+        assert_eq!(actions[1].attributes["typeexpr"], expr);
+        assert_eq!(actions[2].attributes["type"], literal);
+    }
+    let assign = entry.get_child("assign").unwrap();
+    assert_eq!(assign.attributes["type"], "replacechildren");
+}
+
 // CONV-J: key membership matters because Value indexing maps missing keys to null.
 #[test]
 fn send_delay_matrix() {
