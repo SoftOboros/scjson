@@ -29,6 +29,26 @@ class SendDelayTest {
         return JSON.readTree(ScjsonConverter.xmlToJson(xml));
     }
 
+    @Test
+    void omitsOnlyTheDefaultProcessorAlias() throws Exception {
+        JsonNode chart = convert("<onentry><send type='scxml'/><send typeexpr='p'/><send type='x-host'/>"
+                + "<assign location='v' type='replacechildren'/></onentry>"
+                + "<invoke type='scxml'/><invoke typeexpr='q'/><invoke type='urn:processor'/>");
+        String xml = ScjsonConverter.jsonToXml(chart.toString());
+        var doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(new InputSource(new StringReader(xml)));
+        for (String kind : new String[] {"send", "invoke"}) {
+            var actions = doc.getElementsByTagName(kind);
+            assertEquals(3, actions.getLength());
+            assertFalse(((Element) actions.item(0)).hasAttribute("type"));
+            assertFalse(((Element) actions.item(1)).hasAttribute("type"));
+            assertEquals(kind.equals("send") ? "p" : "q", ((Element) actions.item(1)).getAttribute("typeexpr"));
+            assertEquals(kind.equals("send") ? "x-host" : "urn:processor",
+                    ((Element) actions.item(2)).getAttribute("type"));
+        }
+        assertEquals("replacechildren", ((Element) doc.getElementsByTagName("assign").item(0)).getAttribute("type"));
+    }
+
     private ObjectNode send(JsonNode chart) {
         JsonNode sends = chart.findValue("send");
         assertEquals(1, sends.size());

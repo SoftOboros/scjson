@@ -531,6 +531,9 @@ public final class ScjsonConverter {
                 continue;
             }
             if ("type_value".equals(key)) {
+                if (qname == null && ("send".equals(name) || "invoke".equals(name)) && "scxml".equals(value)) {
+                    continue;
+                }
                 String joined = joinTokens(value);
                 if (joined != null) {
                     element.setAttribute("type", joined);
