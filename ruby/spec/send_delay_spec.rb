@@ -18,6 +18,25 @@ RSpec.describe 'CONV-J send delay' do
     JSON.parse(Scjson.xml_to_json(xml, omit_empty))
   end
 
+  it 'omits only the default processor alias in raw XML' do
+    chart = convert(<<~XML)
+      <onentry><send type="scxml"/><send typeexpr="p"/><send type="x-host"/>
+        <assign location="v" type="replacechildren"/></onentry>
+      <invoke type="scxml"/><invoke typeexpr="q"/><invoke type="urn:processor"/>
+    XML
+    xml = Nokogiri::XML(Scjson.json_to_xml(JSON.generate(chart))) { |cfg| cfg.strict.nonet }
+    ns = { 's' => 'http://www.w3.org/2005/07/scxml' }
+    [['send', 'p', 'x-host'], ['invoke', 'q', 'urn:processor']].each do |kind, expr, literal|
+      items = xml.xpath("//s:#{kind}", ns)
+      expect(items.length).to eq(3)
+      expect(items[0]['type']).to be_nil
+      expect(items[1]['type']).to be_nil
+      expect(items[1]['typeexpr']).to eq(expr)
+      expect(items[2]['type']).to eq(literal)
+    end
+    expect(xml.at_xpath('//s:assign', ns)['type']).to eq('replacechildren')
+  end
+
   def exported(document)
     xml = Nokogiri::XML(Scjson.json_to_xml(JSON.generate(document))) { |cfg| cfg.strict.nonet }
     sends = xml.xpath('//*[local-name()="send"]')

@@ -596,6 +596,8 @@ module Scjson
         joined = join_tokens(value)
         element['datamodel'] = joined if joined
       when 'type_value'
+        next if value == 'scxml' && %w[send invoke].include?(name) && !map.key?('qname')
+
         joined = join_tokens(value)
         element['type'] = joined if joined
       when 'target'
