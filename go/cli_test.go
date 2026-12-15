@@ -17,6 +17,47 @@ import (
 	"testing"
 )
 
+// TestProcessorAlias verifies the raw XML before defaults can be restored.
+func TestProcessorAlias(t *testing.T) {
+	src := `<scxml xmlns="http://www.w3.org/2005/07/scxml"><state>
+		<onentry><send type="scxml"/><send typeexpr="p"/><send type="x-host"/>
+		<assign location="v" type="replacechildren"/></onentry>
+		<invoke type="scxml"/><invoke typeexpr="q"/><invoke type="urn:processor"/>
+	</state></scxml>`
+	wire, err := xmlToJSON(src, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := jsonToXML(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type action struct {
+		Type *string `xml:"type,attr"`
+		Expr string  `xml:"typeexpr,attr"`
+	}
+	var doc struct {
+		Sends   []action `xml:"state>onentry>send"`
+		Invokes []action `xml:"state>invoke"`
+		Assign  action   `xml:"state>onentry>assign"`
+	}
+	if err := xml.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatal(err)
+	}
+	check := func(items []action, expr, literal string) {
+		t.Helper()
+		if len(items) != 3 || items[0].Type != nil || items[1].Type != nil || items[1].Expr != expr ||
+			items[2].Type == nil || *items[2].Type != literal {
+			t.Fatal(out)
+		}
+	}
+	check(doc.Sends, "p", "x-host")
+	check(doc.Invokes, "q", "urn:processor")
+	if doc.Assign.Type == nil || *doc.Assign.Type != "replacechildren" {
+		t.Fatal(out)
+	}
+}
+
 // TestSendDelay checks CONV-J key presence separately from the string value.
 func TestSendDelay(t *testing.T) {
 	for _, tc := range []struct {

@@ -708,6 +708,9 @@ func mapToElement(name string, obj map[string]interface{}) *etree.Element {
 				elem.CreateAttr("datamodel", token)
 			}
 		case k == "type_value":
+			if (name == "send" || name == "invoke") && obj["qname"] == nil && v == "scxml" {
+				continue
+			}
 			if token, ok := joinTokens(v); ok && token != "" {
 				elem.CreateAttr("type", token)
 			}
