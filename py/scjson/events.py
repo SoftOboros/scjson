@@ -33,6 +33,14 @@ class InternalEvent(Event):
     """An event addressed to its own session's internal queue."""
 
 
+class LocalTimer(Event):
+    """A delayed external event for the invoking child's own session."""
+
+
+class InternalTimer(InternalEvent):
+    """A delayed internal send that the invoked child must process locally."""
+
+
 class InitializationErrorEvent(InternalEvent):
     """An error queued during early root datamodel initialization."""
 
@@ -53,6 +61,10 @@ class InvocationEvent(Event):
     """Carry a child notification in invocation delivery order."""
 
     run_finalize: bool = Field(default=True, exclude=True)
+
+
+class InvocationCompletion(InvocationEvent):
+    """A real child completion whose dispatch supplies the compatibility alias."""
 
 
 class SessionSend(Event):

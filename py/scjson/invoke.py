@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, Optional
 from pathlib import Path
 
 from typing import TYPE_CHECKING
-from .events import Event, InvocationEvent
+from .events import Event, InternalTimer, InvocationCompletion, InvocationEvent, LocalTimer
 if TYPE_CHECKING:  # pragma: no cover - type hints only
     from .context import DocumentContext
 
@@ -184,9 +184,10 @@ class SCXMLChildHandler(InvokeHandler):
         """Return this invocation's routable location while its child is live."""
         return f"#_scxml_{self.child._session_id}" if self.child is not None else None
 
-    def child_event(self, event: Event) -> InvocationEvent:
+    def child_event(self, event: Event, *, completion: bool = False) -> InvocationEvent:
         """Preserve the child's message and attach its session and invocation identity."""
-        return InvocationEvent(
+        event_type = InvocationCompletion if completion else InvocationEvent
+        return event_type(
             name=event.name, data=event.data, send_id=event.send_id,
             origin=self.location, origintype=SCXML_PROCESSOR, invokeid=self.invoke_id,
         )
@@ -326,6 +327,11 @@ class SCXMLChildHandler(InvokeHandler):
             return
         root_id = self.child.root_activation.id
         while True:
+            if isinstance(self.child.events.peek(), (LocalTimer, InternalTimer)):
+                # A due local send belongs to this session even when a parent
+                # transition listens for the same event name.
+                self.child.microstep()
+                continue
             evt = self.child.events.pop()
             if not evt:
                 break

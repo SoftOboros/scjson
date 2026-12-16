@@ -37,7 +37,7 @@ from .pydantic import (
 )
 from .events import (
     Event, EventQueue, HostSend, InitializationErrorEvent, InternalEvent, InvocationEvent,
-    SessionCompletion, SessionSend, StateCompletion,
+    InternalTimer, InvocationCompletion, LocalTimer, SessionCompletion, SessionSend, StateCompletion,
 )
 from .state_tree import anonymous_state_ids, structural_children
 from .inline_data import inline_data_value
@@ -297,6 +297,13 @@ class DocumentContext(BaseModel):
 
     def _execute_transitions(self, evt: Event | None):
         """Run all exits, then all transition actions, then all entries."""
+        if isinstance(evt, InvocationCompletion):
+            # Only the qualified completion travels from child to parent. Keep
+            # its origin-free compatibility alias ahead of later external events.
+            self.events.push_front(InvocationEvent(
+                name="done.invoke", data=evt.data, send_id=evt.send_id,
+                invokeid=evt.invokeid, run_finalize=False,
+            ))
         if isinstance(evt, InvocationEvent) and evt.run_finalize:
             registered = self._invoke_specs.get(evt.invokeid)
             if registered is not None:
@@ -354,6 +361,8 @@ class DocumentContext(BaseModel):
             return True
 
         if event_obj is not None:
+            if not isinstance(event_obj, InternalEvent):
+                self._autoforward_event(event_obj, children_only=True)
             record(event_obj)
         while record(None):
             pass
@@ -1034,6 +1043,8 @@ class DocumentContext(BaseModel):
         # An external event from this session's SCXML processor, addressed to
         # itself or untargeted, names this session as its origin (ERRATA-028).
         event_type = InternalEvent if internal else Event
+        if self._parent_location is not None and delay_seconds > 0:
+            event_type = InternalTimer if internal else LocalTimer
         event_obj = event_type(
             name=str(event_name), data=payload, send_id=send_id,
             origin=None if internal else f"#_scxml_{self._session_id}",
@@ -1604,14 +1615,11 @@ class DocumentContext(BaseModel):
     def _on_invoke_done(self, inv_id: str, data: Any = None) -> None:
         handler = self.invocations.get(inv_id)
         completion = Event(name=f"done.invoke.{inv_id}", data=data, send_id=inv_id)
-        alias = Event(name="done.invoke", data=data, send_id=inv_id)
         if isinstance(handler, SCXMLChildHandler):
             # Deliver real completion after earlier child outputs.
-            self.events.push(handler.child_event(completion))
-            self.events.push(InvocationEvent(
-                name=alias.name, data=data, send_id=inv_id, invokeid=inv_id, run_finalize=False,
-            ))
+            self.events.push(handler.child_event(completion, completion=True))
         else:
+            alias = Event(name="done.invoke", data=data, send_id=inv_id)
             spec_act = self._invoke_specs.get(inv_id)
             if spec_act is not None:
                 spec, act = spec_act
@@ -1697,7 +1705,7 @@ class DocumentContext(BaseModel):
             else:
                 act.local_data.pop("_event", None)
 
-    def _autoforward_event(self, evt: Event) -> None:
+    def _autoforward_event(self, evt: Event, *, children_only: bool = False) -> None:
         # Skip obvious engine-internal categories
         name = evt.name or ""
         if (
@@ -1705,14 +1713,19 @@ class DocumentContext(BaseModel):
             or name.startswith("error.")
             or name.startswith("done.state.")
             or name.startswith("done.invoke.")
+            # The parent-only compatibility alias has no child origin.
+            or (name == "done.invoke" and isinstance(evt, InvocationEvent)
+                and not evt.run_finalize and evt.origin is None)
         ):
             return
-        # Forward external events to active invocations. Engines vary on
-        # whether autoforward must be explicitly enabled; our tests assume
-        # convenience forwarding for simple mock handlers (e.g. mock:deferred),
-        # so we forward to all active invocations while preserving compatibility
-        # with charts that set autoforward by simply doing the same here.
-        for _inv_id, handler in list(self.invocations.items()):
+        # Real children opt in. Mock and custom handlers keep the legacy
+        # convenience forwarding used by mock:deferred and mock:record.
+        for inv_id, handler in list(self.invocations.items()):
+            if isinstance(handler, SCXMLChildHandler):
+                if not self.invocations_autoforward.get(inv_id):
+                    continue
+            elif children_only:
+                continue
             # Skip canceled/terminated handlers
             if getattr(handler, 'is_canceled', False):
                 continue
