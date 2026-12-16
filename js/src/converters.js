@@ -821,6 +821,9 @@ function loadXInclude(href, options) {
   if (options.xincludeBasePath) {
     const fs = require('fs');
     const path = require('path');
+    if (typeof fs.readFileSync !== 'function' || typeof path.resolve !== 'function') {
+      throw new Error('Filesystem XInclude resolution requires Node. Supply xincludeLoader in a browser.');
+    }
     const base = path.extname(options.xincludeBasePath)
       ? path.dirname(options.xincludeBasePath)
       : options.xincludeBasePath;

@@ -4,19 +4,32 @@ scjson is a multi-language repository. Each implementation tracks its own
 release cadence and version number; this file is a navigation index, not a
 single version stream.
 
-| Language | Path                  | Latest version  | Per-package log |
+| Language | Path                  | Source version  | Per-package log |
 |----------|-----------------------|-----------------|------------------|
-| Python   | `py/`                 | 0.4.4 candidate | [`py/CHANGELOG.md`](py/CHANGELOG.md) |
-| Ruby     | `ruby/`               | 0.4.1           | (in `git log`)   |
-| JS       | `js/`                 | 0.4.4 candidate | (in `git log`)   |
-| Rust     | `rust/`               | 0.4.1           | (in `git log`)   |
-| Java     | `java/`               | 0.4.1           | (in `git log`)   |
+| Python   | `py/`                 | 0.5.0 candidate | [`py/CHANGELOG.md`](py/CHANGELOG.md) |
+| Ruby     | `ruby/`               | 0.4.3           | (in `git log`)   |
+| JS       | `js/`                 | 0.5.0 candidate | (in `git log`)   |
+| Rust     | `rust/`               | 0.4.3           | (in `git log`)   |
+| Java     | `java/`               | 0.4.2           | (in `git log`)   |
 | Swift    | `swift/`              | (see swift)     | [`swift/CHANGELOG.md`](swift/CHANGELOG.md) |
-| Lua      | `lua/`                | (rockspec)      | (in `git log`)   |
-| Go       | `go/`                 | (`go.mod`)      | (in `git log`)   |
-| C#       | `csharp/`             | (csproj)        | (in `git log`)   |
+| Lua      | `lua/`                | unversioned     | (in `git log`)   |
+| Go       | `go/`                 | module only     | (in `git log`)   |
+| C#       | `csharp/`             | no explicit pin | (in `git log`)   |
 
 ## Cross-language entries
+
+### Python and npm 0.5.0 — Unreleased
+
+Both candidates preserve absent and explicitly authored send delays, retain
+embedded chart comments and child order, and provide PowerPoint interchange.
+An absent delay no longer becomes `"0s"`. Review code that expects a string
+on every send. Regenerate older charts from source when omission matters.
+The Python engine also includes the timer, event descriptor, invocation and
+processor corrections described in its package log.
+
+Versions above describe the source manifests. Other language packages retain
+independent release schedules. Go declares a toolchain version. Lua has no
+rockspec here and the C# project does not specify a package version.
 
 ### 2026-12-03 — v0.4.4 Python and npm candidates
 

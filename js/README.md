@@ -106,10 +106,17 @@ const { xmlToJson, jsonToXml } = require('scjson');
 
 ```
 
-## ESR translate usage
+## Browser usage
+
 ```js
-import { xmlToJson, jsonToXml }from "scjson/browser"
+import { xmlToJson, jsonToXml } from "scjson/browser";
 ```
+
+Use a bundler that honors the package's `browser` field. The browser build
+excludes Node's `fs` and `path` modules. By default, XInclude directives
+are preserved. To resolve them in a browser, pass `xinclude: "resolve"`
+and a synchronous `xincludeLoader(href)` that returns the included XML.
+The filesystem option `xincludeBasePath` requires Node.
 
 ## Shared Converters
 Both the Node and browser builds use the same conversion logic exposed in
