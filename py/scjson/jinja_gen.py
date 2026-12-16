@@ -79,6 +79,8 @@ class JinjaGenPydantic(object):
         self.env.globals.update(dir=dir)
         self.env.globals.update(str=str)
         self.env.globals.update(textwrap=textwrap)
+        # Older interpreters retain indentation in enum docstrings.
+        self.env.globals.update(clean_doc=inspect.cleandoc)
         if self.lang == "rust":
             self.env.globals.update(
                 get_field_default=JinjaGenPydantic._get_rust_default_value,
@@ -848,4 +850,13 @@ class JinjaGenPydantic(object):
                     }
                 },
             ]
+        # Keep the published spelling for untyped attribute maps. An explicit
+        # value schema or a ban on additional properties must survive.
+        for node in (schema, *schema.get("$defs", {}).values()):
+            attrs = node.get("properties", {}).get("other_attributes")
+            if isinstance(attrs, dict) and attrs.get("additionalProperties") is True:
+                del attrs["additionalProperties"]
+            # Execution-order restrictions follow the finalize assertions.
+            if "propertyNames" in node:
+                node["propertyNames"] = node.pop("propertyNames")
         return schema

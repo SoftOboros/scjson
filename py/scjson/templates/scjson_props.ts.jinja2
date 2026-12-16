@@ -54,7 +54,7 @@ export declare const default{{ if_name }}: () => {{ if_name }}Props;
 {% else %}
 {% set pascal_name = to_pascal(if_name) %}
 {% if is_runtime %}
-{% set doc = Gen.objekts[pascal_name].__doc__ %}
+{% set doc = clean_doc(Gen.objekts[pascal_name].__doc__ or "") %}
 {% if doc %}
 /**
 {% for doc_line in doc.splitlines() %}
@@ -75,7 +75,7 @@ export const {{pascal_name}}Props = {
 export type {{pascal_name}}Props = typeof {{pascal_name}}Props[keyof typeof {{pascal_name}}Props];
 
 {% else %}
-{% set doc = Gen.objekts[pascal_name].__doc__ %}
+{% set doc = clean_doc(Gen.objekts[pascal_name].__doc__ or "") %}
 {% if doc %}
 /**
 {% for doc_line in doc.splitlines() %}

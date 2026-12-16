@@ -190,17 +190,15 @@ def patch_generated_model(file_path: str, class_name: str, fields_to_remove: Lis
     for i, line in enumerate(lines):
         if line.startswith("from typing import"):
             typing_line_found = True
-            if "List" not in line:
-                lines[i] = lines[i].rstrip() + ", List"
-            if "Any" not in lines[i]:
-                lines[i] = lines[i].rstrip() + ", Any"
+            names = {item.strip() for item in line.removeprefix("from typing import").split(",")}
+            lines[i] = "from typing import " + ", ".join(sorted(names | {"Any", "List"}))
             break
     if not typing_line_found:
-        lines.insert(0, "from typing import Optional, List, Any  # inserted by patch")
+        lines.insert(0, "from typing import Any, List, Optional  # inserted by patch")
 
     # Write and format
     if PAYLOAD_IMPORT not in lines:
-        index = next(i for i, line in enumerate(lines) if line.startswith("from typing import"))
+        index = max(i for i, line in enumerate(lines) if line.startswith(("from ", "import ")))
         lines.insert(index + 1, PAYLOAD_IMPORT)
     modified_code = "\n".join(lines)
     path.write_text(modified_code)

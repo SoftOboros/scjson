@@ -310,8 +310,8 @@ def schema(output: Path | None):
     base_dir = os.path.abspath(output)
     outname = os.path.join(base_dir, "scjson.schema.json")
     os.makedirs(base_dir, exist_ok=True)
-    with open(outname, "w") as schemafile:
-        schemafile.write(dumps(Gen.schemas["Scxml"], indent=4))
+    with open(outname, "w", encoding="utf-8", newline="\n") as schemafile:
+        schemafile.write(dumps(Gen.schemas["Scxml"], indent=4) + "\n")
     print(f'Generated: {outname}')
 
 

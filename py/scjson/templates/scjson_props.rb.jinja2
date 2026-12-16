@@ -28,7 +28,7 @@ module Scjson
 {% block exports %}
 {% for if_name, schem in Gen.interfaces.items() %}
 {% if type(schem) != dict %}
-{% set doc = Gen.objekts[if_name].__doc__ or schem.__doc__ %}
+{% set doc = clean_doc(Gen.objekts[if_name].__doc__ or schem.__doc__ or "") %}
     # {{ doc.strip().replace('\n', ' ') if doc else 'Enumeration helper.' }}
     module {{ ruby_enum_name(if_name) }}
 {% set values = [] %}

@@ -35,8 +35,12 @@ def patch(path):
     if is_pydantic:
         source = source.replace("from pydantic import BaseModel, ConfigDict, model_validator",
                                 "from pydantic import BaseModel, ConfigDict, field_serializer, model_serializer, model_validator")
-        source = source.replace("from xsdata_pydantic.fields import field",
-                                "from xsdata_pydantic.fields import field\n\nfrom ..execution_order import ScxmlModel, ordered_children")
+        # Keep the payload import immediately after the third-party fields.
+        source = re.sub(
+            r"^(from xsdata_pydantic\.fields import field(?:\nfrom \.\.xml_payload import [^\n]+)?)$",
+            r"\1\n\nfrom ..execution_order import ScxmlModel, ordered_children",
+            source, count=1, flags=re.MULTILINE,
+        )
         source = source.replace("(BaseModel):", "(ScxmlModel):")
         source = source.replace("from pydantic import BaseModel, ", "from pydantic import ")
     for kind in CONTAINERS:

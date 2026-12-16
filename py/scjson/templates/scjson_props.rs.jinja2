@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 
 {% for if_name, schem in Gen.interfaces.items() %}
 {% if type(schem) != dict %}
-{% set doc = Gen.objekts[if_name].__doc__ %}
+{% set doc = clean_doc(Gen.objekts[if_name].__doc__ or "") %}
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 {% if doc %}
