@@ -8,7 +8,12 @@ Licensed under the BSD 1-Clause License.
 Check cancellation, queue ownership and ordered mock time.
 """
 
+from fractions import Fraction
+from types import SimpleNamespace
+
 import pytest
+
+from scjson import context
 
 from scjson.context import DocumentContext
 
@@ -86,3 +91,31 @@ def test_invalid_interval(bad):
     with pytest.raises(ValueError):
         ctx.run_for(bad)
     assert ctx._next_timer_delay() == 1
+
+
+@pytest.mark.parametrize("epoch", [0, 131072, 262144, 2**40])
+@pytest.mark.parametrize("ordered", [False, True])
+def test_decimal_steps(monkeypatch, epoch, ordered):
+    """Release both watchdogs on the exact tick at small and large epochs."""
+    monkeypatch.setattr(context, "time", SimpleNamespace(monotonic=lambda: float(epoch)))
+    ctx = _race()
+    for tick in range(1, 31):
+        if ordered:
+            ctx.run_for(0.1)
+        else:
+            ctx.advance_time(0.1)
+            ctx.run()
+        expected = "active" if tick < 10 else "waiting" if tick < 30 else "pass"
+        assert expected in ctx.configuration
+        assert ctx.logical_clock_seconds == epoch + Fraction(tick, 10)
+
+
+@pytest.mark.parametrize("duration", ["1001ms", "1.001s", "1001.000000ms"])
+def test_no_epsilon(monkeypatch, duration):
+    """A nanosecond before the deadline is still too early."""
+    monkeypatch.setattr(context, "time", SimpleNamespace(monotonic=lambda: float(2**40)))
+    ctx = _race(duration)
+    ctx.advance_time(1.000999999)
+    assert not ctx.events and ctx._next_timer_delay() == Fraction(1, 10**9)
+    ctx.advance_time(1e-9)
+    assert ctx.events.pop().name == "leave" and not ctx.events

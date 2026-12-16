@@ -267,6 +267,14 @@ trace steps must visit each deadline and drain the queue before advancing
 again. A single bulk release followed by `run()` can miss cancellation.
 The trace CLI retains its step-zero and control-token behavior.
 
+Explicit time uses exact rational seconds. `logical_clock_seconds` exposes
+the session clock as a Python `Fraction`. Elapsed float arguments use their
+decimal spelling. Durations in XML use the authored digits and unit before
+conversion. No tolerance moves a deadline earlier. Live clocks still sample
+monotonic time at dispatch, with one scheduling instant for sends in the
+same step. Switching to explicit time freezes the last sampled instant.
+Children of a logical session inherit its clock before initial entry.
+
 Registration policy (Specification Required) applies to this Python runner.
 No trace fields or SCXML syntax change.
 

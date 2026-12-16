@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, Optional
 from pathlib import Path
+from fractions import Fraction
 
 from typing import TYPE_CHECKING
 from .events import Event, InternalTimer, InvocationCompletion, InvocationEvent, LocalTimer
@@ -177,6 +178,7 @@ class SCXMLChildHandler(InvokeHandler):
         super().__init__(type_name, src, payload, on_done)
         self.child: 'DocumentContext' | None = None
         self.parent_location: str | None = None
+        self.logical_start: Fraction | None = None
         self.invoke_id: str | None = None
 
     @property
@@ -269,6 +271,9 @@ class SCXMLChildHandler(InvokeHandler):
             return
         if self.child is not None:
             self.child._parent_location = self.parent_location
+            if self.logical_start is not None:
+                self.child._use_wall_clock = False
+                self.child._timer_now = self.logical_start
         # Attach emitter so child can bubble '#_parent' sends
         try:
             original_emitter = self._emit
@@ -357,7 +362,7 @@ class SCXMLChildHandler(InvokeHandler):
             except Exception:
                 pass
 
-    def advance_time(self, seconds: float) -> None:  # noqa: D401
+    def advance_time(self, seconds: float | Fraction) -> None:  # noqa: D401
         if not self.child or seconds <= 0:
             return
         try:

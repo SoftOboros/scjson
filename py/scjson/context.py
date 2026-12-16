@@ -16,6 +16,7 @@ import math
 import os
 import re
 import time
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 import logging
@@ -54,6 +55,11 @@ from .ecmascript_normalizer import (
 
 
 logger = logging.getLogger(__name__)
+
+
+def _seconds(value: float | Fraction) -> Fraction:
+    """Interpret a float by its decimal spelling, keeping exact inputs intact."""
+    return Fraction(str(value)) if isinstance(value, float) else Fraction(value)
 
 
 class _ActionError(Exception):
@@ -140,8 +146,8 @@ class DocumentContext(BaseModel):
     activation_order: Dict[str, int] = Field(default_factory=dict)
     json_lookup: Dict[int, Any] = Field(default_factory=dict, exclude=True)
     json_order: Dict[int, List[str]] = Field(default_factory=dict, exclude=True)
-    delayed_events: List[tuple[float, Event]] = Field(default_factory=list, exclude=True)
-    _timer_now: float = PrivateAttr(default_factory=time.monotonic)
+    delayed_events: List[tuple[Fraction, Event]] = Field(default_factory=list, exclude=True)
+    _timer_now: float | Fraction = PrivateAttr(default_factory=time.monotonic)
     _use_wall_clock: bool = PrivateAttr(default=True)
     _current_event: Event | None = PrivateAttr(default=None)
     execution_mode: ExecutionMode = ExecutionMode.STRICT
@@ -1062,8 +1068,8 @@ class DocumentContext(BaseModel):
                 return "scxml"  # historical behaviour: type not consulted
         return str(getattr(send, "type_value", None) or "scxml")
 
-    def _send_delay_seconds(self, send: Any, env: Mapping[str, Any]) -> float:
-        delay_seconds: Optional[float]
+    def _send_delay_seconds(self, send: Any, env: Mapping[str, Any]) -> Fraction:
+        delay_seconds: Optional[Fraction]
         if getattr(send, "delayexpr", None) is not None:
             try:
                 delay_value = self._evaluate_expr(send.delayexpr, env)
@@ -1077,7 +1083,7 @@ class DocumentContext(BaseModel):
                 "Unable to parse <send> delay '%s'; treating as immediate",
                 getattr(send, "delay", None),
             )
-            delay_seconds = 0.0
+            delay_seconds = Fraction(0)
         return delay_seconds
 
     def _send_id(self, send: Any, act: ActivationRecord) -> Optional[str]:
@@ -1357,13 +1363,19 @@ class DocumentContext(BaseModel):
         env = self._scope_env(act)
         return env.get(name)
 
-    def _schedule_event(self, event: Event, delay: float) -> None:
+    @property
+    def logical_clock_seconds(self) -> Fraction:
+        """Return the last sampled or explicitly advanced session time in seconds."""
+        return _seconds(self._timer_now)
+
+    def _schedule_event(self, event: Event, delay: float | Fraction) -> None:
         if delay <= 0:
             self._dispatch_scheduled_event(event)
             return
-        if self._use_wall_clock:
-            self._timer_now = time.monotonic()
-        due = self._timer_now + delay
+        # All sends in this dispatch share a scheduling instant.
+        if self._use_wall_clock and not self.delayed_events:
+            self._timer_now = _seconds(time.monotonic())
+        due = self.logical_clock_seconds + _seconds(delay)
         self.delayed_events.append((due, event))
         self.delayed_events.sort(key=lambda item: item[0])
 
@@ -1398,9 +1410,9 @@ class DocumentContext(BaseModel):
         if not self.delayed_events:
             return
         if self._use_wall_clock:
-            self._timer_now = time.monotonic()
-        ready: List[tuple[float, Event]] = []
-        remaining: List[tuple[float, Event]] = []
+            self._timer_now = _seconds(time.monotonic())
+        ready: List[tuple[Fraction, Event]] = []
+        remaining: List[tuple[Fraction, Event]] = []
         for due, evt in self.delayed_events:
             if due <= self._timer_now:
                 ready.append((due, evt))
@@ -1413,11 +1425,11 @@ class DocumentContext(BaseModel):
             except _ActionError as exc:
                 self._emit_error(exc.event_name, front=False)
 
-    def _next_timer_delay(self) -> float | None:
+    def _next_timer_delay(self) -> Fraction | None:
         """Return the least remaining delay across live SCXML sessions."""
         delay = None
         if self.delayed_events:
-            delay = max(0, self.delayed_events[0][0] - self._timer_now)
+            delay = max(Fraction(0), self.delayed_events[0][0] - self.logical_clock_seconds)
         for handler in self.invocations.values():
             if isinstance(handler, SCXMLChildHandler) and handler.child is not None:
                 child_delay = handler.child._next_timer_delay()
@@ -1425,10 +1437,10 @@ class DocumentContext(BaseModel):
                     delay = child_delay
         return delay
 
-    def _move_clocks(self, seconds: float) -> Callable[[], None]:
+    def _move_clocks(self, seconds: Fraction) -> Callable[[], None]:
         """Move the whole live tree before any addressed send can start a timer."""
         self._use_wall_clock = False
-        self._timer_now += seconds
+        self._timer_now = self.logical_clock_seconds + seconds
         children = []
         for handler in self.invocations.values():
             if isinstance(handler, SCXMLChildHandler):
@@ -1441,14 +1453,14 @@ class DocumentContext(BaseModel):
             self._release_delayed_events()
             for handler, release_child in children:
                 if release_child is None:
-                    handler.advance_time(seconds)
+                    handler.advance_time(float(seconds))
                 elif handler.child is not None:
                     release_child()
                     handler._pump()
 
         return release
 
-    def run_for(self, seconds: float, steps: int | None = None) -> None:
+    def run_for(self, seconds: float | Fraction, steps: int | None = None) -> None:
         """Settle ready events and each deadline through a logical interval.
 
         :param seconds: Nonnegative interval in seconds.
@@ -1457,9 +1469,9 @@ class DocumentContext(BaseModel):
         """
         if not math.isfinite(seconds) or seconds < 0:
             raise ValueError("Expected a finite nonnegative interval")
-        remaining = seconds
+        remaining = _seconds(seconds)
         visits = steps
-        interval = 0
+        interval = Fraction(0)
         while steps is None or steps > 0:
             release = self._move_clocks(interval)
             release()
@@ -1479,16 +1491,18 @@ class DocumentContext(BaseModel):
             if visits is not None:
                 visits -= 1
 
-    def advance_time(self, seconds: float) -> None:
+    def advance_time(self, seconds: float | Fraction) -> None:
+        """Release due sends without consuming the root event queue."""
         if seconds < 0:
             return
+        elapsed = _seconds(seconds)
         self._use_wall_clock = False
-        self._timer_now += seconds
+        self._timer_now = self.logical_clock_seconds + elapsed
         self._release_delayed_events()
         # Propagate time to active invocations (child machines)
         for handler in list(self.invocations.values()):
             try:
-                handler.advance_time(seconds)
+                handler.advance_time(elapsed if isinstance(handler, SCXMLChildHandler) else float(seconds))
             except Exception:
                 continue
 
@@ -1558,6 +1572,8 @@ class DocumentContext(BaseModel):
                     pass
                 if isinstance(handler, SCXMLChildHandler):
                     handler.parent_location = f"#_scxml_{self._session_id}"
+                    if not self._use_wall_clock:
+                        handler.logical_start = self.logical_clock_seconds
                 # Inform handler of invocation id for SCXML Event I/O metadata if supported
                 try:
                     setattr(handler, 'invoke_id', inv_id)
@@ -1802,28 +1818,22 @@ class DocumentContext(BaseModel):
                 pass
 
 
-    def _parse_delay(self, value: Any) -> Optional[float]:
+    def _parse_delay(self, value: Any) -> Optional[Fraction]:
         if value is None:
-            return 0.0
-        if isinstance(value, (int, float)):
-            return max(0.0, float(value))
+            return Fraction(0)
+        if isinstance(value, (int, float, Fraction)):
+            return max(Fraction(0), _seconds(value)) if math.isfinite(value) else None
         text = str(value).strip()
         if not text:
-            return 0.0
+            return Fraction(0)
         # Accept numbers like ".5s", "0.5s", "1s", "100ms"
         match = re.fullmatch(r"((?:[0-9]*\.[0-9]+)|(?:[0-9]+))(ms|s|m|h|d)?", text)
         if not match:
             return None
-        magnitude = float(match.group(1))
+        magnitude = Fraction(match.group(1))
         unit = match.group(2) or "s"
-        multiplier = {
-            "ms": 0.001,
-            "s": 1.0,
-            "m": 60.0,
-            "h": 3600.0,
-            "d": 86400.0,
-        }.get(unit, 1.0)
-        return max(0.0, magnitude * multiplier)
+        multiplier = {"ms": Fraction(1, 1000), "s": 1, "m": 60, "h": 3600, "d": 86400}
+        return magnitude * multiplier[unit]
 
     def _emit_error(self, name: str, front: bool = True, alias_front: bool = False) -> None:
         """Emit an engine error event, plus a generic alias.
