@@ -319,6 +319,13 @@ probe. Handler-generated execution errors also retain their explicit queue
 placement and legacy alias. The authored-raise FIFO checks cover ordinary
 raises and local sends. [W3C event descriptors](https://www.w3.org/TR/scxml/#EventDescriptors)
 
+The [nested descriptor regression](../py/tests/test_event_descriptors.py)
+covers a guarded child and its parent's `wire timeout` transition through
+both loaders. The child accepts `wire.break` first. An out-of-order
+`wire.ack` or a rejected `wire.break.extra` reaches the parent. Neither
+`wireless.ack` nor `Wire.ack` matches. This exercises the existing
+[ERRATA-022 correction](concepts/ERRATA.md#errata-022--bare-event-descriptor-fails-to-select-its-descendants).
+
 - If `engine-trace` is unavailable, `exec_compare` falls back to an inline Python runner.
 - For SCXML inputs that schedule delayed sends during init, use `--advance-time` (or rely on generator auto‑detection) so those timers are flushed before the first external event.
 - If Node is unavailable, you can still run `exec_sweep` by using the Python engine as the reference: `--reference "$(python -c 'import sys;print(sys.executable)') -m scjson.cli engine-trace"`.
