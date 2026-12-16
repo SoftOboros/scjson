@@ -46,7 +46,7 @@
 		<xsd:attribute name="eventexpr" type="ValueLang.datatype"/>
 		<xsd:attribute name="target" type="URI.datatype"/>
 		<xsd:attribute name="targetexpr" type="ValueLang.datatype"/>
-		<xsd:attribute name="type" type="xsd:string" default="scxml"/>
+		<xsd:attribute name="type" type="xsd:string"/> <!-- scjson: validate authored processor choice before defaulting -->
 		<xsd:attribute name="typeexpr" type="ValueLang.datatype"/>
 		<xsd:attribute name="id" type="xsd:ID"/>
 		<xsd:attribute name="idlocation" type="LocLang.datatype"/>
@@ -107,7 +107,7 @@
 
 	<!-- invoke -->
 	<xsd:attributeGroup name="scxml.invoke.attlist">
-		<xsd:attribute name="type" type="xsd:string" default="scxml"/>
+		<xsd:attribute name="type" type="xsd:string"/> <!-- scjson: validate authored processor choice before defaulting -->
 		<xsd:attribute name="typeexpr" type="ValueLang.datatype"/>
 		<xsd:attribute name="src" type="URI.datatype"/>
 		<xsd:attribute name="srcexpr" type="ValueLang.datatype"/>

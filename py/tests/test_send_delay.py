@@ -272,9 +272,9 @@ def reconstruct_w3c(name: str) -> tuple[str, str]:
 
 @pytest.mark.parametrize("name", XSD_COPIES)
 def test_patch_step_reproduces_the_checked_in_copy_and_is_idempotent(name, tmp_path):
-    """The checked-in copy is the W3C text with only the CONV-J-8 change.
+    """Isolate the CONV-J-8 step while retaining the processor validation patch.
 
-    Patching the reconstructed W3C text gives the checked-in bytes, and a
+    Reapplying the delay patch gives the checked-in bytes, and a
     second run changes nothing.
     """
     original, checked_in = reconstruct_w3c(name)

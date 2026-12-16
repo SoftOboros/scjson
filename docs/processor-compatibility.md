@@ -29,6 +29,26 @@ The maintained writers omit the exact default alias `scxml` from typed SCXML sen
 
 Use `scjson validate chart.scxml` to reject a typed send or invoke with both `type` and `typeexpr` in the source. In Python, opt into the same check with `SCXMLDocumentHandler(strict_processor_types=True)` and use `load` or `xml_to_json`. The check runs on the authored attributes before defaulting, including in nested charts. Foreign elements and opaque payloads are outside its scope.
 
-Ordinary conversion, runtime loading and validation of saved SCJSON remain permissive about this specific conflict. For a nondefault literal plus expression, conversion retains both. For a default alias plus expression, export retains the expression alone. A permissive round trip cannot certify that the original XML was conflict-free. The strict XSD supplies defaults as well as mutual exclusion assertions, so check the raw output separately. The handler's schema-based `validate` method remains independent of this source check.
+Ordinary conversion, runtime loading and validation of saved SCJSON remain permissive about this specific conflict. For a nondefault literal plus expression, conversion retains both. For a default alias plus expression, export retains the expression alone. A permissive round trip cannot certify that the original XML was conflict-free. The handler's schema-based `validate` method remains independent of this source check.
 
 See [processor tests](../py/tests/test_processor_compatibility.py) for the two switch states, unaddressed host behavior and the original and re-exported tutorial cases 174, 326 and 336.
+
+## Strict XML processor validation
+
+An authored `typeexpr` alone is valid on a typed SCXML `send` or `invoke`.
+An authored `type` and `typeexpr` together are invalid, including an
+explicit `type="scxml"`. A missing processor still selects the standard
+processor. The canonical SCJSON input defaults remain unchanged.
+
+For strict validation, omit the two processor defaults in the local
+`scxml-external-strict.xsd`. Otherwise a validator that inserts defaults
+before running the assertions can reject an expression written without a
+literal processor. Retain both mutual exclusion assertions. This local
+deviation affects the strict validator's defaulted attributes. Applications
+that need the effective processor should use the model defaults.
+
+The generation step uses a temporary schema copy with those two defaults
+restored for xsdata. It leaves the normal schema, the canonical model
+fields, the JSON Schema and the XML writers unchanged. This validation
+repair is separate from the CONV-J delay patch. Changes to the canonical
+processor defaults require Standards Action.

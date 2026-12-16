@@ -76,8 +76,15 @@ in `xsd/scxml-module-external.xsd` and `xsd/scxml-external-strict.xsd`
 (CONV-J-8, `py/patch_send_delay.py`). Without the change, the W3C strict
 schema's own assertions reject a `send` that has `delayexpr` or
 `target="_internal"` and no `delay`, because the default is applied before
-the assertions run. The only other scjson change to the W3C XSDs is the
-`elseif` cardinality (`patch_execution_order.py --xsd`).
+the assertions run.
+
+The local schemas also correct the `elseif` cardinality
+(`patch_execution_order.py --xsd`). For strict XML validation,
+`patch_processor_types.py --xsd` removes the `type="scxml"` defaults from
+the `send` and `invoke` declarations only in `scxml-external-strict.xsd`.
+This lets the assertions distinguish expressions from explicit conflicts.
+The [processor compatibility rules](processor-compatibility.md) explain
+how generation retains both canonical model defaults.
 
 ## Test Harness
 

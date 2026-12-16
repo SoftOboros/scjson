@@ -46,22 +46,9 @@ xsdata generate \
         --unnest-classes \
         --relative-imports \
         ../xsd/scxml.xsd 
-# Generate strict pydantic models 
-xsdata generate \
-        --output pydantic  \
-        --package scjson.pydantic_strict.generated \
-        --structure-style single-package \
-        --unnest-classes \
-        --relative-imports \
-        ../xsd/scxml-strict.xsd
-# Generate strict dataclasses models 
-xsdata generate \
-        --output dataclasses  \
-        --package scjson.dataclasses_strict.generated \
-        --structure-style single-package \
-        --unnest-classes \
-        --relative-imports \
-        ../xsd/scxml-strict.xsd 
+# Validate authored processor choices before applying the SCJSON model defaults.
+python patch_processor_types.py --xsd || exit 1
+python patch_processor_types.py --generate-strict || exit 1
 # Patch pydantic models for forward references in schema (see script)
 python patch_scxml_forward_ref.py --file ./scjson/pydantic/generated.py
 python patch_scxml_forward_ref.py --file ./scjson/pydantic_strict/generated.py
