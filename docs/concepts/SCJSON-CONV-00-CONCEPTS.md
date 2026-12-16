@@ -996,7 +996,7 @@ itself is the SCION input. Replay the SoS regression tapes on Docker VM.
   audited for the CONV-H element families, defaults, and collection shapes.
 - [ ] CONV-I language propagation, corpus expansion, and SCION-supported
   reference gates land.
-- [ ] CONV-J optional `send.delay` lands in every item of the CONV-J scope
+- [x] CONV-J optional `send.delay` lands in every item of the CONV-J scope
   list, each with the CONV-J acceptance tests:
   - the XSD patch step;
   - the schema (three copies);

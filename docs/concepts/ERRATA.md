@@ -64,7 +64,7 @@ exhaustion; `blocked` is owned by M1P6 D-M1P6-8, not by the search.)
 | ERRATA-027 | 🟢 | Python SCXML exports require an adapter for SCION | 2026-11-29 | Python conversion / CONV-I |
 | ERRATA-028 | 🟢 | Untargeted SCXML sends carry no origin | 2026-12-12 | Python execution / SCXML processor |
 | ERRATA-029 | 🟢 | The model path raises on a body-less `<content>` in single-kind blocks | 2026-12-08 | Python execution / model loader |
-| ERRATA-030 | 🟡 | The Python SCXML export adds a default delay to every send | 2026-12-12 | CONV-J (`SCJSON-CONV-00-CONCEPTS.md`) |
+| ERRATA-030 | 🟢 | The Python SCXML export adds a default delay to every send | 2026-12-12 | CONV-J (`SCJSON-CONV-00-CONCEPTS.md`) |
 
 **Held-line renumbering (owner answer O3, 2026-12-12).** Published 0.4.4's
 ERRATA-019 stands. The held research line (`63f085f..e2493e1`) numbered its
@@ -1526,8 +1526,14 @@ hand to match Python.
 ([SCJSON-CONV-00](SCJSON-CONV-00-CONCEPTS.md#conv-j-absent-and-explicit-send-delay)):
 CONV-J-1 to CONV-J-3 and CONV-J-8.
 
-**Verification.** Pending: CONV-J's acceptance tests, language by language
-(`docs/COMPATIBILITY.md`, "Send delay (CONV-J)").
+**Verification.** Resolved on 2026-12-15. The Python model, schema and
+XSD repair landed in `46e388a`, the regenerated bindings in `00bdd0b` and
+the verified Swift pin in `9c926aa`. At `3b97a62`, the delay tests in
+`py/tests/test_send_delay.py` passed and all nine converters reported zero
+delay differences across the focused and admitted tutorial cases. See the
+[compatibility table](../COMPATIBILITY.md#send-delay-conv-j) and the
+[generation procedure](../reproducible-generation.md). The separate
+processor expression issue described above was addressed in `4a8b91e`.
 
 **Tracking.** First seen 2026-12-12 (N2 design note, sixth check). Owning
 phase: CONV-J, ratified 2026-12-13.

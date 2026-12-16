@@ -59,6 +59,18 @@ from an authored `0s`; regenerate it from SCXML if the difference matters.
 | Lua | converter | landed, verified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests and 926 comparisons at `1b8fccf`. Independent CONV-J review of schema-valid delay values, including raw archives at `fd43528`. |
 | Swift | converter, binding (`scjson-swift`) | landed, verified | Offline docker-vm scjson-convj:4be98f0-20261213. Native tests, exact binding regeneration, 926 comparisons and independent checks of 958 sends at the pinned revision. |
 
+The combined check on 2026-12-15 used `3b97a62` with Swift `e6445d5`.
+In the offline docker-vm image, `py/uber_test.py` compared each writer on
+three focused cases and 460 admitted tutorial cases. All 926 comparisons
+per writer passed with no delay differences. The Python reference excluded
+`tutorial/Tests/ecma/Custom/uscxml/test-enc-UTF8.scxml` for every writer.
+The [pinned generation procedure](reproducible-generation.md) reproduced
+all three schema copies, the four Python model variants and the maintained
+bindings. All 47 comparisons matched in the integrated rebuild, including
+fresh exports from both the original and regenerated models.
+The canonical schema SHA-256 was
+`725c955ed81d933fcbcf24b4ff536b35cc11f4439b2564dc3de92841c2ac4a24`.
+
 Status values, from lowest to highest: "pending", "landed, unverified",
 "landed, verified". When a language moves to "landed, verified", the
 "Verified where" column records where it was verified (this repository's
