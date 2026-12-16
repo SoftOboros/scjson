@@ -53,10 +53,10 @@ Online: https://github.com/SoftOboros/scjson/blob/main/docs/ENGINE-PY.md
 
 To compare the Python engine with SCION from outside a checkout, install the
 matching `scjson` npm package and put its `scjson-scion-trace` executable on
-`PATH`. For a local npm installation, pass its entry point directly:
+`PATH`. For the 0.5.0 candidate, install the matching local tarball and pass its entry point directly:
 
 ```bash
-npm install scjson@0.4.4
+npm install ./scjson-0.5.0.tgz
 scjson-exec-sweep ./charts --reference "node ./node_modules/scjson/dist/harness.js" --generate-vectors --workdir ./traces
 ```
 

@@ -6,7 +6,19 @@ The Python package version is independent of the JS, Ruby, Rust, Java, Swift,
 Lua, Go, and C# package versions; cross-language work is coordinated through
 the top-level [`CHANGELOG.md`](../CHANGELOG.md).
 
-## 0.4.4 — Unreleased
+## 0.5.0 — Unreleased
+
+- Preserve absent send delays as absent. Explicit zero remains a delay.
+  Code that reads `send.delay` must handle `None`. A stored zero cannot
+  reveal whether the original source omitted the attribute.
+- Preserve embedded chart comments and ordering during conversion. Validate
+  authored processor conflicts without adding a default to expression-only XML.
+- Include PowerPoint import and export with the `pptx` extra.
+- Correct event descriptor matching, timer priority and cancellation,
+  invoked events, send origins and content loading. Add opt-in host payload
+  handling and replayable payload vector search.
+
+## 0.4.4 — 2026-12-03 source candidate
 
 - In strict, safe Python execution with automatic early root entry, leave
   declarations with syntactically invalid initializers empty and queue one
