@@ -247,6 +247,29 @@ These flags appear on `engine-trace`, `exec_compare`, and `exec_sweep` to keep o
 
 Step‑0 normalization: both Python and reference traces get `datamodelDelta` and `firedTransitions` cleared at step 0. Leaf‑only state filtering further reduces step‑0 variance.
 
+## Running through deadlines
+
+For settled outcomes, `engine-verify --advance-time N` uses
+`DocumentContext.run_for(N, steps=...)`. It processes ready work first, visits
+each deadline through the endpoint and settles the parent before advancing
+again. It recalculates the next deadline across live SCXML sessions after each
+reaction. Exiting an invoking state at one second can therefore cancel a
+two-second child before completion (W3C 237). New sessions receive only the
+remaining time. At ties, release the parent's timers in existing queue order
+before visiting children in invocation order. Opaque handlers receive elapsed
+intervals but expose no deadlines. The root microstep budget applies across
+the whole call. The same limit separately bounds deadline visits, including
+child-only work. Exhaustion stops the run at the current instant.
+
+`advance_time` remains a queue operation. It advances the full interval and
+pumps children without dispatching root events. Callers driving individual
+trace steps must visit each deadline and drain the queue before advancing
+again. A single bulk release followed by `run()` can miss cancellation.
+The trace CLI retains its step-zero and control-token behavior.
+
+Registration policy (Specification Required) applies to this Python runner.
+No trace fields or SCXML syntax change.
+
 ## Reference Engine ([SCION](https://www.npmjs.com/package/scion))
 
 The default reference is the [SCION](https://www.npmjs.com/package/scion) Node implementation; a helper script is included. `exec_compare` and `exec_sweep` automatically use it when present.

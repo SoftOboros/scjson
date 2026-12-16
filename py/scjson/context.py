@@ -17,7 +17,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 import logging
 from enum import Enum
 from collections import defaultdict
@@ -1412,6 +1412,72 @@ class DocumentContext(BaseModel):
                 self._dispatch_scheduled_event(evt)
             except _ActionError as exc:
                 self._emit_error(exc.event_name, front=False)
+
+    def _next_timer_delay(self) -> float | None:
+        """Return the least remaining delay across live SCXML sessions."""
+        delay = None
+        if self.delayed_events:
+            delay = max(0, self.delayed_events[0][0] - self._timer_now)
+        for handler in self.invocations.values():
+            if isinstance(handler, SCXMLChildHandler) and handler.child is not None:
+                child_delay = handler.child._next_timer_delay()
+                if child_delay is not None and (delay is None or child_delay < delay):
+                    delay = child_delay
+        return delay
+
+    def _move_clocks(self, seconds: float) -> Callable[[], None]:
+        """Move the whole live tree before any addressed send can start a timer."""
+        self._use_wall_clock = False
+        self._timer_now += seconds
+        children = []
+        for handler in self.invocations.values():
+            if isinstance(handler, SCXMLChildHandler):
+                if handler.child is not None:
+                    children.append((handler, handler.child._move_clocks(seconds)))
+            elif seconds:
+                children.append((handler, None))
+
+        def release() -> None:
+            self._release_delayed_events()
+            for handler, release_child in children:
+                if release_child is None:
+                    handler.advance_time(seconds)
+                elif handler.child is not None:
+                    release_child()
+                    handler._pump()
+
+        return release
+
+    def run_for(self, seconds: float, steps: int | None = None) -> None:
+        """Settle ready events and each deadline through a logical interval.
+
+        :param seconds: Nonnegative interval in seconds.
+        :param steps: Bound root microsteps and deadline visits separately.
+        :returns: None. Stop at the current instant if the limit is reached.
+        """
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("Expected a finite nonnegative interval")
+        remaining = seconds
+        visits = steps
+        interval = 0
+        while steps is None or steps > 0:
+            release = self._move_clocks(interval)
+            release()
+            remaining -= interval
+            while self.events:
+                self.microstep()
+                if steps is not None:
+                    steps -= 1
+                    if steps == 0:
+                        return
+            if not remaining or visits == 0:
+                return
+            delay = self._next_timer_delay()
+            interval = remaining if delay is None else min(delay, remaining)
+            if interval <= 0 or remaining - interval == remaining:
+                raise RuntimeError("Timer advance made no progress")
+            if visits is not None:
+                visits -= 1
 
     def advance_time(self, seconds: float) -> None:
         if seconds < 0:

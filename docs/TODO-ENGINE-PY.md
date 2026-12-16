@@ -89,6 +89,9 @@ Decision notes (invoke/finalize ordering)
 - [x] Basic internal `EventQueue` for external/internal events.
 - [x] `<send>` (delay, target), `<cancel>` by ID; external sinks.
 - [x] Emit error events (`error.execution`, `error.communication`, …) into trace.
+- [x] Visit live SCXML deadlines in order in `run_for` and `engine-verify`.
+  Cover W3C 237 cancellation, ties and a shared step budget. Preserve
+  release-only `advance_time` for trace and queue consumers.
 - [x] Timers with mock clock for deterministic tests. (Delayed `<send>` scheduling uses `DocumentContext.advance_time` for deterministic control.)
 
 5) Invoke / Finalize

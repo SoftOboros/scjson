@@ -11,6 +11,7 @@ import sys
 import logging
 from typing import TextIO
 import click
+import math
 from pathlib import Path
 from .SCXMLDocumentHandler import SCXMLDocumentHandler
 from .context import DocumentContext, ExecutionMode
@@ -679,14 +680,14 @@ def engine_trace(
     type=float,
     default=0.0,
     show_default=True,
-    help="Advance mock time by N seconds before running (for delayed sends)",
+    help="Run through N seconds of mock time in deadline order",
 )
 @click.option(
     "--max-steps",
     type=click.IntRange(min=1),
     default=2000,
     show_default=True,
-    help="Maximum microsteps to process before declaring 'other'",
+    help="Limit on root microsteps and separately on deadline visits",
 )
 @click.option(
     "--lax/--strict",
@@ -714,9 +715,12 @@ def engine_verify(
         if is_xml
         else DocumentContext.from_json_file(input_path, execution_mode=execution_mode)
     )
+    if not math.isfinite(advance_time) or advance_time < 0:
+        raise click.BadParameter("expected finite nonnegative seconds", param_hint="--advance-time")
     if advance_time > 0:
-        ctx.advance_time(advance_time)
-    ctx.run(steps=max_steps)
+        ctx.run_for(advance_time, steps=max_steps)
+    else:
+        ctx.run(steps=max_steps)
     config = set(ctx.configuration)
     if "pass" in config:
         click.echo("outcome: pass")
