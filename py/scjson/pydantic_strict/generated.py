@@ -1392,7 +1392,6 @@ class ScxmlScxmlType(ScxmlModel):
     )
     name: Optional[str] = field(default=None, metadata={"type": "Attribute"})
     version: Decimal = field(
-        const=True,
         default=Decimal("1.0"),
         metadata={"type": "Attribute", "required": True},
     )

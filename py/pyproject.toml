@@ -15,7 +15,7 @@ dependencies = [
     "jinja2",
     "xmlschema",
     "xsdata>=24.5",
-    "xsdata-pydantic>=24.5",
+    "xsdata-pydantic>=24.5,<=26.12",
 ]  # runtime + tooling for CLI, engine, and vector utilities
 
 [project.optional-dependencies]

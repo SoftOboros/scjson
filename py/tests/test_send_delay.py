@@ -219,7 +219,13 @@ def test_model_delay_is_optional_with_no_value_default(module):
     send = module.Send()
     assert send.delay is None
     if hasattr(module.Send, "model_fields"):
-        metadata = module.Send.model_fields["delay"].xsdata_metadata
+        field = module.Send.model_fields["delay"]
+        if hasattr(field, "xsdata_metadata"):
+            metadata = field.xsdata_metadata  # xsdata-pydantic 24.5
+        else:
+            from xsdata_pydantic.fields import get_metadata
+
+            metadata = get_metadata(field)  # xsdata-pydantic 26.12
     else:
         metadata = next(f.metadata for f in dataclass_fields(module.Send) if f.name == "delay")
     assert metadata.get("pattern") == DURATION

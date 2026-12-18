@@ -10,6 +10,8 @@ Verify release generation against the maintained artifacts and schema rules.
 from importlib.metadata import version
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 from click.testing import CliRunner
 import pytest
@@ -66,3 +68,20 @@ def test_attribute_map_preserves_restrictions(additional):
         expected["additionalProperties"] = additional
     assert actual["other_attributes"] == expected
     assert actual["unrelated"] == {"type": "object", "additionalProperties": True}
+
+
+@pytest.mark.parametrize("family", ["pydantic", "pydantic_strict"])
+def test_version_regeneration(family, tmp_path):
+    """Reproduce both models from legacy field output and verify idempotence."""
+    expected = (ROOT / "py/scjson" / family / "generated.py").read_text(encoding="utf-8")
+    marker = "    version: Decimal = field(\n"
+    assert expected.count(marker) == 1
+    target = tmp_path / "generated.py"
+    target.write_text(expected.replace(marker, marker + "        const=True,\n"), encoding="utf-8")
+    for _ in range(2):
+        subprocess.run(
+            [sys.executable, "-X", "utf8", str(ROOT / "py/patch_scxml_forward_ref.py"),
+             "--file", str(target)],
+            check=True,
+        )
+        assert target.read_bytes() == expected.encode("utf-8")
