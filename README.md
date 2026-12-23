@@ -217,6 +217,7 @@ For a full example of installing toolchains and dependencies across languages se
 - Architecture & in-depth reference (Python): `py/ENGINE-PY-DETAILS.md`
 - Compatibility matrix: `docs/COMPATIBILITY.md`
 - Testing guide: `TESTING.md`
+- PowerPoint interchange qualification is in progress. [Ratified concepts](docs/concepts/SCJSON-PPTX-00-CONCEPTS.md) · [Package](docs/concepts/SCJSON-PPTX-01-CONCEPTS.md) · [Views](docs/concepts/SCJSON-PPTX-02-CONCEPTS.md) · [Tutorial coverage and publication work](docs/concepts/SCJSON-PPTX-03-CONCEPTS.md)
 - Agents overview: `AGENTS.md`
 
 

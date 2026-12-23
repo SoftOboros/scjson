@@ -20,6 +20,7 @@ from .json_stream import JsonStreamDecoder
 from .jinja_gen import JinjaGenPydantic
 from importlib.metadata import version, PackageNotFoundError
 from json import dumps
+from .pptx_cli import pptx
 
 
 class _ConversionPath(click.Path):
@@ -63,6 +64,9 @@ def main(ctx):
         _splash()
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
+
+
+main.add_command(pptx)
 
 
 @main.command(help="Convert scjson file to SCXML.")

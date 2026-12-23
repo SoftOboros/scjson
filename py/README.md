@@ -17,7 +17,10 @@ For language status and parity notes, see
 
 ## Installation
 
-The Python package requires Python 3.10 or later.
+The Python package requires Python 3.10 or later. The supported
+`xsdata-pydantic` range is 24.5 through 26.12. Adapter 26.12 requires
+Python 3.11 or later. Before raising the upper bound, test both generated
+model families and an installed SCXML round trip with the new adapter.
 
 ```bash
 pip install scjson
@@ -89,6 +92,40 @@ scjson  typescript -o dir/of/output
 # Genrate scjson.schema.json
 scjson  schema -o dir/of/output
 ```
+
+## PowerPoint interchange
+
+Install the optional renderer from PyPI with `pip install 'scjson[pptx]'`,
+or from the Python source directory with
+`pip install -e '.[pptx]'`. Export takes canonical SCJSON. Import can
+recover the original chart and preview supported layout changes.
+
+```bash
+scjson json chart.scxml -o chart.scjson
+scjson pptx export chart.scjson --view tabular -o table.pptx
+scjson pptx export chart.scjson --view bubble -o diagram.pptx
+scjson pptx export chart.scjson --view both -o both.pptx
+scjson pptx import both.pptx -o recovered.scjson --review review.json
+scjson pptx import both.pptx --accept 1 -o revised.scjson
+```
+
+Each deck contains the full chart and authored layout for both views.
+Without an acceptance option, import leaves the chart as captured at
+export. The review shows eligible changes and any conflicts or diagnostics.
+Use `--accept` with IDs from a review of the same deck bytes, or
+`--accept-all` to apply every eligible change. Use `--current` to compare
+against the chart's current saved layout.
+
+The intact-frame importer reads state positions, table geometry and row
+order, ordered line and cubic points, outgoing label position, and bubble
+sheet-tag position. Chart-derived text and transition semantics are read
+only. A change to the path's segment sequence goes to review. The deck
+records invoke references without opening them.
+
+For a copied fragment, save the exact export baseline with
+`--baseline-out`. Import the fragment with `--baseline`, `--current`, and
+a repeated `--select` for the logical IDs present in the fragment,
+including each edited sheet's frame.
 
 ## FastAPI example Usage
 This is a minimal FastAPI endpoint as an example usage of the SCXMLDocumentHandler class.
@@ -219,7 +256,9 @@ The checked-in generated models are refreshed from the repository checkout with
 `py/gen_models.sh`, which applies `py/patch_scxml_forward_ref.py` and
 `py/patch_other_attributes_any.py` after generation. These scripts are
 repository maintenance tools, not installed runtime commands or Python package
-entry points.
+entry points. The forward reference patch also removes the legacy
+`const=True` argument from the SCXML version field in both Pydantic
+models. This preserves the Decimal default and the existing schema.
 
 ### `scjson.dataclasses`
 

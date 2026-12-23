@@ -43,6 +43,7 @@ small draft schemas in the catalog path above.
 | Condition text annotation box | `condition_text_box` | transition condition labels / rendered condition blocks | `infinity-state/v1/annotation-box.schema.json` |
 | Node position | `position` | state-like visual nodes | `infinity-state/v1/node-position.schema.json` |
 | Transition geometry | `arc`, `skew`, `base_pos`, `arrow_pos` | `transition` | `infinity-state/v1/transition-geometry.schema.json` |
+| PPTX shared state position and view layout | `position_x`, `position_y`, `pptx_table_layout`, `transition_drawing` | State-like hosts, chart root, and transition respectively | [PPTX layout v1 registration](pptx-layout-v1.md) |
 
 ## Inventory Backlog
 

@@ -1,6 +1,6 @@
 [project]
 name = "scjson"
-version = "0.4.4"
+version = "0.4.5"
 description = "A JSON-based serialization of SCXML (State Chart XML) for modern tooling, interoperability, and education, with execution engine and trace tools for SCXML/SCML."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -15,8 +15,11 @@ dependencies = [
     "jinja2",
     "xmlschema",
     "xsdata>=24.5",
-    "xsdata-pydantic>=24.5",
+    "xsdata-pydantic>=24.5,<=26.12",
 ]  # runtime + tooling for CLI, engine, and vector utilities
+
+[project.optional-dependencies]
+pptx = ["python-pptx>=1.0,<2"]
 
 [project.scripts]
 scjson = "scjson.__main__:main"  # installs the main CLI as `scjson`

@@ -61,8 +61,8 @@ xsdata generate \
         --relative-imports \
         ../xsd/scxml-strict.xsd 
 # Patch pydantic models for forward references in schema (see script)
-python patch_scxml_forward_ref.py --file ./scjson/pydantic/generated.py
-python patch_scxml_forward_ref.py --file ./scjson/pydantic_strict/generated.py
+python patch_scxml_forward_ref.py --file ./scjson/pydantic/generated.py || exit 1
+python patch_scxml_forward_ref.py --file ./scjson/pydantic_strict/generated.py || exit 1
 # Loosen other_attributes typing from dict[str, str] to dict[str, Any] for the
 # pydantic models only. JSON round-trips integer/object metadata used by
 # downstream tools (e.g. Infinity State layout coordinates). The dataclasses

@@ -33,6 +33,13 @@ Status tiers:
 | C# | Beta | CLI stabilised; parity audit in progress. |
 | Lua | Experimental | Minimal subset converter. |
 
+PPTX import and export have their own conformance matrix. In this release only
+the Python package implements them, behind the optional `pptx` extra. The other
+maintained implementations' PPTX work has local exchange and copied-fragment
+evidence on separate branches and is not part of this release. Installed
+distribution packages and release publication remain open.
+[PPTX language qualification](concepts/SCJSON-PPTX-03-CONCEPTS.md#3-language-qualification)
+
 ## Test Harness
 
 Run the compatibility sweep locally with:
