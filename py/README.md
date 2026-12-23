@@ -92,7 +92,8 @@ scjson  schema -o dir/of/output
 
 ## PowerPoint interchange
 
-Install the optional renderer from the Python source directory with
+Install the optional renderer from PyPI with `pip install 'scjson[pptx]'`,
+or from the Python source directory with
 `pip install -e '.[pptx]'`. Export takes canonical SCJSON. Import can
 recover the original chart and preview supported layout changes.
 
