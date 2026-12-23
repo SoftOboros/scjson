@@ -6,6 +6,15 @@ The Python package version is independent of the JS, Ruby, Rust, Java, Swift,
 Lua, Go, and C# package versions; cross-language work is coordinated through
 the top-level [`CHANGELOG.md`](../CHANGELOG.md).
 
+## 0.4.5 — Unreleased
+
+- Add PowerPoint interchange as an optional extra: install `scjson[pptx]`
+  (python-pptx 1.x) for `scjson pptx export`, which writes tabular, bubble
+  or combined decks from canonical SCJSON, and `scjson pptx import`, which
+  recovers the chart and reviews supported layout edits. Without the extra,
+  `import scjson` and the other commands behave as in 0.4.4.
+- No execution, conversion or error-handling change from 0.4.4.
+
 ## 0.4.4 — Unreleased
 
 - In strict, safe Python execution with automatic early root entry, leave
