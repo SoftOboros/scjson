@@ -7,7 +7,7 @@ Developed by Softoboros Technology Inc.
 Licensed under the BSD 1-Clause License.
 
 AST-based patch tool that cleans and redefines fields in ``ScxmlContentType``
-inside xsdata-generated Python models.
+and normalizes the root version field in xsdata-generated Python models.
 
 Steps:
   1. Removes legacy ``field(...)`` declarations for content, expr and
@@ -151,6 +151,35 @@ class DocstringAdder(ast.NodeTransformer):
         return self.generic_visit(node)
 
 
+def _normalize_version(code: str) -> str:
+    """Drop the legacy xsdata flag only on the root Decimal version field."""
+    for model in ast.parse(code).body:
+        if not isinstance(model, ast.ClassDef) or model.name != "ScxmlScxmlType":
+            continue
+        for stmt in model.body:
+            if not isinstance(stmt, ast.AnnAssign) or ast.unparse(stmt.target) != "version":
+                continue
+            call = stmt.value
+            if not isinstance(call, ast.Call) or ast.unparse(call.func) != "field":
+                raise ValueError("Expected an xsdata field for ScxmlScxmlType.version")
+            if not any(kw.arg == "const" for kw in call.keywords):
+                return code
+            # Adapter 24.5 ignored const. Newer adapters pass it to Pydantic
+            # v2, which rejects it. Keep the Decimal default and XML metadata.
+            lines = code.splitlines(keepends=True)
+            start, end = stmt.lineno - 1, stmt.end_lineno
+            field, count = re.subn(
+                r"^(\s*version:\s*Decimal\s*=\s*field\(\s*)const\s*=\s*True,\s*",
+                r"\1",
+                "".join(lines[start:end]),
+            )
+            if count != 1:
+                raise ValueError("Unexpected const on ScxmlScxmlType.version")
+            lines[start:end] = [field]
+            return "".join(lines)
+    raise ValueError("Missing ScxmlScxmlType.version")
+
+
 def patch_generated_model(file_path: str, class_name: str, fields_to_remove: List[str]):
     """Patch a generated model file on disk.
 
@@ -160,7 +189,7 @@ def patch_generated_model(file_path: str, class_name: str, fields_to_remove: Lis
     :returns: ``None``
     """
     path = Path(file_path)
-    original_code = path.read_text()
+    original_code = _normalize_version(path.read_text(encoding="utf-8"))
     parsed = ast.parse(original_code)
     # Refresh already-processed models without rewriting unrelated generated code.
     model = next(node for node in parsed.body if isinstance(node, ast.ClassDef) and node.name == class_name)

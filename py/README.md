@@ -17,7 +17,10 @@ For language status and parity notes, see
 
 ## Installation
 
-The Python package requires Python 3.10 or later.
+The Python package requires Python 3.10 or later. The supported
+`xsdata-pydantic` range is 24.5 through 26.12. Adapter 26.12 requires
+Python 3.11 or later. Before raising the upper bound, test both generated
+model families and an installed SCXML round trip with the new adapter.
 
 ```bash
 pip install scjson
@@ -253,7 +256,9 @@ The checked-in generated models are refreshed from the repository checkout with
 `py/gen_models.sh`, which applies `py/patch_scxml_forward_ref.py` and
 `py/patch_other_attributes_any.py` after generation. These scripts are
 repository maintenance tools, not installed runtime commands or Python package
-entry points.
+entry points. The forward reference patch also removes the legacy
+`const=True` argument from the SCXML version field in both Pydantic
+models. This preserves the Decimal default and the existing schema.
 
 ### `scjson.dataclasses`
 
