@@ -29,6 +29,19 @@ jobs:
           rm -rf dist
           python -m build
 
+      - name: Test the built wheel
+        run: |
+          # Install the wheel just built, with the pptx extra, into a clean
+          # environment and check it; a failure here stops the job before upload.
+          set -- py/dist/*.whl
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then echo "Expected one wheel in py/dist, found: $*"; exit 1; fi
+          python -m venv "$RUNNER_TEMP/wheel-test"
+          venv_python="$RUNNER_TEMP/wheel-test/bin/python"
+          "$venv_python" -m pip install --upgrade pip
+          "$venv_python" -m pip install "$1[pptx]" pytest
+          "$venv_python" -m pip freeze
+          "$venv_python" .github/scripts/check_python_install.py --workdir "$RUNNER_TEMP/wheel-check"
+
       - name: Publish to PyPI (OIDC)
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
