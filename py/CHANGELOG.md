@@ -15,7 +15,7 @@ the top-level [`CHANGELOG.md`](../CHANGELOG.md).
   `import scjson` and the other commands behave as in 0.4.4.
 - No execution, conversion or error-handling change from 0.4.4.
 
-## 0.4.4 — Unreleased
+## 0.4.4 — 2026-12-03
 
 - In strict, safe Python execution with automatic early root entry, leave
   declarations with syntactically invalid initializers empty and queue one
