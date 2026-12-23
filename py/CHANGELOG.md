@@ -13,6 +13,10 @@ the top-level [`CHANGELOG.md`](../CHANGELOG.md).
   or combined decks from canonical SCJSON, and `scjson pptx import`, which
   recovers the chart and reviews supported layout edits. Without the extra,
   `import scjson` and the other commands behave as in 0.4.4.
+- Support `xsdata-pydantic` 24.5 through 26.12 (declared as
+  `>=24.5,<=26.12`). The generated Pydantic models no longer pass the
+  legacy `const=True` on the SCXML version field, which adapter 26.12
+  rejects at import; the version default and schema are unchanged.
 - No execution, conversion or error-handling change from 0.4.4.
 
 ## 0.4.4 — 2026-12-03
