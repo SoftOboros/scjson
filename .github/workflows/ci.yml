@@ -265,3 +265,76 @@ jobs:
           python uber_test.py -l javascript
           python uber_test.py -l ruby
           python uber_test.py -l rust
+
+  python-fresh-install:
+    # Install the Python package the way a user would (no requirements file, no
+    # constraints, newest allowed dependencies, PowerPoint extra) and run the
+    # adapter and PowerPoint tests against the installed copy.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install scjson with the pptx extra
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "./py[pptx]" pytest
+
+      - name: Show resolved packages
+        run: python -m pip freeze
+
+      - name: Import the installed scjson
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -c "
+          import pathlib, sysconfig
+          import scjson, scjson.cli
+          from scjson.pydantic import Scxml
+          from scjson.pydantic_strict import Scxml as StrictScxml
+          site = pathlib.Path(sysconfig.get_paths()['purelib']).resolve()
+          where = pathlib.Path(scjson.__file__).resolve()
+          print('scjson', where)
+          if site not in where.parents:
+              raise SystemExit(f'scjson was imported from {where}, not from {site}')
+          print(Scxml().version, StrictScxml().version)
+          "
+
+      - name: Adapter and PowerPoint tests against the installed copy
+        run: |
+          # Copy the tests out of the checkout: test_pptx_optional.py puts its
+          # parent's parent on PYTHONPATH, which inside the checkout is the source.
+          dest="$RUNNER_TEMP/fresh-install"
+          mkdir -p "$dest/tests"
+          cp pytest.ini "$dest/"
+          cp py/tests/test_adapter_compatibility.py py/tests/test_pptx_layout.py \
+             py/tests/test_pptx_package.py py/tests/test_pptx_optional.py "$dest/tests/"
+          cd "$dest"
+          python -m pytest -q -rs -p no:cacheprovider --junitxml=junit.xml tests
+          # No test may skip here (the PowerPoint tests skip when python-pptx is missing).
+          python -c "
+          import sys, xml.etree.ElementTree as ET
+          cases = list(ET.parse('junit.xml').getroot().iter('testcase'))
+          skipped = [c.get('classname') + '::' + c.get('name') for c in cases if c.find('skipped') is not None]
+          print(len(cases), 'tests,', len(skipped), 'skipped')
+          if not cases or skipped:
+              sys.exit('Skipped tests are failures in this job: ' + ', '.join(skipped))
+          "
+
+      - name: Convert a chart with the installed scjson command
+        working-directory: ${{ runner.temp }}
+        run: |
+          printf '%s' '<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="Ready"><state id="Ready"><transition event="go" target="Done"/></state><final id="Done"/></scxml>' > fresh-chart.scxml
+          scjson json fresh-chart.scxml -o fresh-chart.scjson
+          scjson xml fresh-chart.scjson -o fresh-chart.back.scxml
+          cat fresh-chart.scjson fresh-chart.back.scxml
+          grep -q '"Done"' fresh-chart.scjson
+          grep -q 'id="Done"' fresh-chart.back.scxml
